@@ -1,8 +1,8 @@
 -- Refer to https://wiki.hypr.land/Configuring/Basics/Variables/
 hl.config({
     general = {
-        gaps_in          = 5,
-        gaps_out         = 20,
+        gaps_in          = 4,
+        gaps_out         = 16,
 
         border_size      = 0,
 
@@ -21,7 +21,7 @@ hl.config({
     },
 
     decoration = {
-        rounding         = 15,
+        rounding         = 12,
         rounding_power   = 3,
 
         -- Change transparency of focused and unfocused windows
@@ -71,11 +71,11 @@ hl.curve("bouncy", {
 
 ---- Custom Window Animations ----
 hl.animation({ leaf = "windows", enabled = true, speed = 2, spring = "bouncy" })
-hl.animation({ leaf = "windowsIn", enabled = true, speed = 2, spring = "bouncy", style = "slide" })
-hl.animation({ leaf = "windowsOut", enabled = true, speed = 2, bezier = "easeOutQuint", style = "slide" })
-hl.animation({ leaf = "fadeIn", enabled = true, speed = 4, bezier = "easeInOutCubic" })
-hl.animation({ leaf = "fadeOut", enabled = true, speed = 4, bezier = "easeInOutCubic" })
-hl.animation({ leaf = "fade", enabled = true, speed = 4, bezier = "easeInOutCubic" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 4, spring = "bouncy", style = "slide" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 4, bezier = "easeOutQuint", style = "slide" })
+hl.animation({ leaf = "fadeIn", enabled = true, speed = 3, bezier = "easeInOutCubic" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = 3, bezier = "easeInOutCubic" })
+hl.animation({ leaf = "fade", enabled = true, speed = 3, bezier = "easeInOutCubic" })
 hl.animation({ leaf = "layers", enabled = true, speed = 5, bezier = "easeInOutCubic" })
 hl.animation({ leaf = "layersIn", enabled = true, speed = 5, bezier = "easeInOutCubic", style = "slide" })
 hl.animation({ leaf = "layersOut", enabled = true, speed = 5, bezier = "easeInOutCubic", style = "slide" })
@@ -150,27 +150,27 @@ hl.layer_rule({
 hl.layer_rule({
     match = { namespace = "^waybar$" },
     blur = true,
-    ignore_alpha = 0.1
+    ignore_alpha = 0.058
 })
 
 hl.window_rule({
     match = { class = "^(firefox)$" },
-    opacity = "0.85 0.75"
+    opacity = "0.85 0.65"
 })
 
 hl.window_rule({
     match = { class = "^(kitty)$" },
-    opacity = "0.85 0.75"
+    opacity = "0.85 0.65"
 })
 
 hl.window_rule({
     match = { class = "^(dev.zed.Zed)$" },
-    opacity = "0.85 0.75"
+    opacity = "0.85 0.65"
 })
 
 hl.window_rule({
     match = { class = "^(Spotify)$" },
-    opacity = "0.85 0.75",
+    opacity = "0.85 0.65",
     workspace = 3
 })
 
@@ -179,18 +179,45 @@ hl.window_rule({
 -- why it stayed opaque while everything else went translucent.
 hl.window_rule({
     match = { class = "^(md\\.obsidian\\.Obsidian)$" },
-    opacity = "0.85 0.75",
+    opacity = "0.85 0.65",
     workspace = 4
 })
 
 hl.window_rule({
     match = { class = "^(discord)$" },
-    opacity = "0.85 0.75"
+    opacity = "0.75 0.65"
+})
+
+hl.window_rule({
+    match = { class = "^(vesktop)$" },
+    opacity = "0.85 0.65"
 })
 
 hl.window_rule({
     match = { class = "^(super-productivity)$" },
-    opacity = "0.85 0.75"
+    opacity = "0.85 0.65"
+})
+
+hl.window_rule({
+    match = { class = "^(kizami)$" },
+    opacity = "0.55 0.45"
+})
+
+hl.window_rule({
+    match = { class = "^Arduino IDE$" },
+    opacity = "0.85 0.65"
+})
+
+hl.window_rule({
+    match = { class = "^(google-chrome)" },
+    opacity = "0.85 0.65"
+})
+
+-- Telegram reports its class as "org.telegram.desktop" (the desktop-file ID),
+-- not "Telegram" -- the old pattern never matched, so it stayed opaque.
+hl.window_rule({
+    match = { class = "^(org\\.telegram\\.desktop)$" },
+    opacity = "0.85 0.65"
 })
 
 -- Nautilus reports its class as "org.gnome.Nautilus" (the desktop-file ID),
@@ -199,7 +226,21 @@ hl.window_rule({
 -- this rule makes it translucent, and the global blur then shows through.
 hl.window_rule({
     match = { class = "^(org\\.gnome\\.Nautilus)$" },
-    opacity = "0.85 0.75"
+    opacity = "0.85 0.65"
+})
+
+-- LibreOffice: every app (writer, calc, impress, draw, base, math and the
+-- start centre) reports class "libreoffice-<app>". Dark comes from the GTK
+-- scheme + LO's own dark appearance; this makes it translucent over the blur.
+hl.window_rule({
+    match = { class = "^(libreoffice-.*)$" },
+    opacity = "0.85 0.65"
+})
+
+-- Keep Impress slideshows (fullscreen) fully opaque.
+hl.window_rule({
+    match = { class = "^(libreoffice-.*)$", fullscreen = true },
+    opacity = "1.0 1.0"
 })
 
 hl.layer_rule({

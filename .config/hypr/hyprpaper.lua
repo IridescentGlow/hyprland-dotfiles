@@ -1,6 +1,6 @@
 hl.hyprpaper.preload({
-    "/home/luminara/Pictures/wallpaper.jpg"
+    "/home/Luminara/Pictures/wallpaper.jpg"
 })
 hl.hyprpaper.wallpaper({
-    "eDP-1,/home/luminara/Pictures/wallpaper.jpg"
+    "eDP-1,/home/Luminara/Pictures/wallpaper.jpg"
 })

@@ -12,6 +12,8 @@ hl.on("hyprland.start", function()
     -- two wallpaper renders at boot (awww's, then this one covering it).
     hl.exec_cmd("/home/Luminara/.config/hypr/scripts/wallpaper-parallax.py")
     hl.exec_cmd("waybar")
+    -- Loads the plugins enabled with `hyprpm enable` (currently hyprfocus).
+    hl.exec_cmd("hyprpm reload -n")
     -- Re-themes the wallpaper to match Spotify's album art. Single-instance;
     -- toggle it with SUPER+ALT+W.
     hl.exec_cmd("/home/Luminara/.config/hypr/scripts/spotify-wallpaper-toggle.sh autostart")
@@ -29,7 +31,7 @@ hl.on("hyprland.start", function()
     --     "hyprctl dispatch layoutmsg preselect d; " ..
     --     "kitty -e cmatrix -b -C white & sleep 1; " ..
     --     "hyprctl dispatch layoutmsg preselect d; " ..
-    --     "kitty -e zsh -c 'cava; exec zsh' &" ..
+    --     "kitty -e zsh -c '/home/Luminara/.config/hypr/scripts/cava-eq.sh; exec zsh' &" ..
     --     "\"")
 
     ---- AFTERTHOUGHT PROGRAMS ----

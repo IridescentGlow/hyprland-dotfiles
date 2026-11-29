@@ -21,6 +21,7 @@
 ------------------
 
 require("config/monitors")
+require("config/monitors-tv")
 require("config/variables")
 require("config/autostart")
 require("config/env")
@@ -43,7 +44,7 @@ local terminal      = "kitty"
 local fileManager   = "kitty -e yazi"
 local fileManagerUi = "nautilus"
 local menu          = "hyprlauncher"
-local wallpaper     = "waypaper"
+local wallpaper     = "/home/Luminara/.config/quickshell/wallswitch/launch.sh" -- was "waypaper"
 local browser       = "firefox"
 local bar           = "waybar"
 local notes         = "obsidian"
@@ -54,15 +55,19 @@ local code          = "code" ----Unused----
 
 
 
+-- Keyed by the number key that selects them (SUPER + ALT + <key>, etc).
+-- Add or remove entries freely; the bind loops below follow this table, so
+-- nothing breaks if the count changes.
+local wallpaperDir = "/home/Luminara/Pictures/system/ultra-wide-wallpapers/"
 local wallpapers = {
-    [2] = "/home/luminara/Pictures/wallpaper22.jpg",
-    [3] = "/home/luminara/Pictures/wallpaper2.jpg",
-    [4] = "/home/luminara/Pictures/wallpaper3.jpg",
-    [5] = "/home/luminara/Pictures/wallpaper4.jpg",
-    [6] = "/home/luminara/Pictures/wallpaper10.png",
-    [7] = "/home/luminara/Pictures/wallpaper11.png",
-    [8] = "/home/luminara/Pictures/wallpaper12.png",
-    [9] = "/home/luminara/Pictures/wallpaper13.png",
+    [2] = wallpaperDir .. "earth-from-space.jpg",
+    [3] = wallpaperDir .. "cityscape.jpg",
+    [4] = wallpaperDir .. "elden-ring.jpg",
+    [5] = wallpaperDir .. "ghost-of-tsushima.jpg",
+    [6] = wallpaperDir .. "assasins-creed.jpg",
+    [7] = wallpaperDir .. "assasins-creed-odyssey.jpg",
+    [8] = wallpaperDir .. "landscape.png",
+    [9] = wallpaperDir .. "summer-vibes.png",
 }
 
 
@@ -169,20 +174,24 @@ hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit")) -- dwindle only
 
 ----     APPS     ----
 
-hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("kitty -e btop"))
-hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("kitty -e zsh -c 'cava; exec zsh'"))
+hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("kitty --title btop -e /home/Luminara/.config/hypr/scripts/btop-live.sh"))
+hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("kitty -e zsh -c '/home/Luminara/.config/hypr/scripts/cava-eq.sh; exec zsh'"))
+-- Visualizer: toggle wallpaper gradient <-> plain white (live, all open cava windows)
+hl.bind(mainMod .. " + ALT + C", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/cava-eq.sh --toggle"))
+-- Emoji picker (rofi-emoji)
+hl.bind(mainMod .. " + period", hl.dsp.exec_cmd("sh -c 'pkill -x rofi || rofi -show emoji -modi emoji'"))
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd("kitty -e zsh -c 'fastfetch; exec zsh'"))
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("kitty -e unimatrix -s 90 -l k"))
 hl.bind(mainMod .. " + SHIFT + T", hl.dsp.exec_cmd("kitty -e tty-clock -t -C 6 -S -D -c"))
-hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("kitty -e pipes.sh"))
-hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd("rofi -show drun -theme /home/luminara/.config/rofi/config.rasi"))
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("kitty -e setpriv --pdeathsig KILL pipes.sh"))
+hl.bind(mainMod .. " + SHIFT + D", hl.dsp.exec_cmd("rofi -show drun -theme /home/Luminara/.config/rofi/config.rasi"))
 for i = 1, 3 do
     hl.bind(mainMod .. " + SHIFT + CTRL + " .. i,
         hl.dsp.exec_cmd("kitty -o background_image=" .. eyePics[i] ..
             " -o background_image_layout=cscaled -o window_padding_width=0 -e sh -c 'printf \"\\e[?25l\"; clear; sleep infinity'"))
 end
 
-hl.bind(mainMod .. " + ALT + B", hl.dsp.exec_cmd("/home/luminara/.config/hypr/scripts/border-toggle.sh"))
+hl.bind(mainMod .. " + ALT + B", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/border-toggle.sh"))
 hl.bind(mainMod .. " + SHIFT + A",
     hl.dsp.exec_cmd("kitty -e zsh -c 'fastfetch --file ~/.config/fastfetch/Au5_ascii.fastfetch.txt --logo-color-1 magenta; exec zsh'"))
 hl.bind(mainMod .. " + SHIFT + L",
@@ -191,18 +200,25 @@ hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(wallpaper))
 hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(browser))
 hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("zen-browser"))
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(bar))
-hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("obsidian --ozone-platform=x11"))
+hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("obsidian --ozone-platform=x11 --force-device-scale-factor=0.8"))
 hl.bind(mainMod .. " + Z", hl.dsp.exec_cmd(editor))
 hl.bind(mainMod .. " + U", hl.dsp.exec_cmd(bluetooth))
 hl.bind(mainMod .. " + ALT + M", hl.dsp.exec_cmd("spotify"))
+hl.bind(mainMod .. " + CTRL + D", hl.dsp.exec_cmd("discord"))
+hl.bind(mainMod .. " + CTRL + V", hl.dsp.exec_cmd("vesktop"))
+hl.bind(mainMod .. " + CTRL + S", hl.dsp.exec_cmd("super-productivity"))
 hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("swaync-client -t"))
-hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("sh -c '/home/luminara/.config/hypr/scripts/waybar-toggle.sh'"))
+hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("sh -c '/home/Luminara/.config/hypr/scripts/waybar-toggle.sh'"))
 -- Wallpaper follows the Spotify cover: on/off (Spicetify colours are unaffected)
 hl.bind(mainMod .. " + ALT + W", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/spotify-wallpaper-toggle.sh"))
 hl.bind(mainMod .. " + ALT + N",
     hl.dsp.exec_cmd(
-        "kitty --listen-on unix:/tmp/kitty-now-playing -e /home/luminara/.config/hypr/scripts/now-playing.sh"))
-hl.bind(mainMod .. " + ALT + S", hl.dsp.exec_cmd("/home/luminara/.config/hypr/scripts/shadow-toggle.sh"))
+        "kitty --listen-on unix:/tmp/kitty-now-playing -e /home/Luminara/.config/hypr/scripts/now-playing.sh"))
+hl.bind(mainMod .. " + ALT + S", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/shadow-toggle.sh"))
+hl.bind(mainMod .. " + SHIFT + Z", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/scale-toggle.sh"))
+-- Smaller font for kitty windows that are on the LG TV only (laptop terminals untouched);
+-- run it after opening new terminals on the TV. See scripts/tv-kitty-font.sh for options.
+hl.bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/tv-kitty-font.sh"))
 hl.bind(mainMod .. " + ALT + D",
     hl.dsp.exec_cmd("sh -c 'pgrep -x hyprsunset && pkill -x hyprsunset || hyprsunset -t 3000 &'"))
 -- hl.bind(mainMod .. " + X", hl.dsp.exec_cmd(code))
@@ -212,82 +228,87 @@ hl.bind(mainMod .. " + ALT + D",
 ---- HYPRLOCK ----
 --------------------
 
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("/home/luminara/.config/hypr/scripts/lockscreen.sh"))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/lockscreen.sh"))
 
 --------------------
 ---- DASHBOARDS ----
 --------------------
 
 hl.bind(mainMod .. " + SHIFT + CTRL + 6", hl.dsp.exec_cmd("sh -c \"" ..
-    "/home/luminara/.config/hypr/scripts/wallpaper-sync.sh '/home/luminara/Pictures/wallpaper3.jpg'; " ..
-    "hyprctl dispatch workspace 1; sleep 0.3; " ..
-    "kitty -e zsh -c 'fastfetch --file ~/.config/fastfetch/Au5_ascii.fastfetch.txt --logo-color-1 magenta; exec zsh' & sleep 0.6; " ..
+    "/home/Luminara/.config/hypr/scripts/wallpaper-sync.sh '/home/Luminara/Pictures/wallpaper3.jpg'; " ..
+    "hyprctl dispatch workspace 1; sleep 0.2; " ..
+    "kitty -e zsh -c 'fastfetch --file ~/.config/fastfetch/Au5_ascii.fastfetch.txt --logo-color-1 magenta; exec zsh' & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
-    "kitty -e yazi & sleep 0.6; " ..
+    "kitty -e yazi & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect d; " ..
-    "kitty -e zsh -c 'cava; exec zsh' & sleep 0.6; " ..
+    "kitty -e zsh -c '/home/Luminara/.config/hypr/scripts/cava-eq.sh --dash; exec zsh' & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect d; " ..
-    "kitty -e unimatrix -s 90 -l k & sleep 0.6; " ..
+    "kitty -e unimatrix -a -s 94 -l k & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect d; " ..
     "kitty -e zsh -c 'while true; do tty-clock -b -C 6 -S -t -c -D; done' &" ..
     "\""))
 
 -- blue2
 hl.bind(mainMod .. " + SHIFT + CTRL + 7", hl.dsp.exec_cmd("sh -c \"" ..
-    "/home/luminara/.config/hypr/scripts/wallpaper-sync.sh '/home/luminara/Pictures/wallpaper3.jpg'; " ..
-    "hyprctl dispatch workspace 1; sleep 0.3; " ..
-    "kitty -e btop & sleep 0.6; " ..
+    "/home/Luminara/.config/hypr/scripts/wallpaper-sync.sh '/home/Luminara/Pictures/wallpaper3.jpg'; " ..
+    "hyprctl dispatch workspace 1; sleep 0.2; " ..
+    "kitty --title btop -e /home/Luminara/.config/hypr/scripts/btop-live.sh & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
-    "kitty -e pipes.sh & sleep 0.6; " ..
+    "kitty -e setpriv --pdeathsig KILL pipes.sh & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
-    "kitty -e unimatrix -s 90 -l k & sleep 0.6; " ..
+    "kitty -e unimatrix -a -s 94 -l k & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
     "kitty -o background_image=" ..
     eyePics[1] ..
-    " -o background_image_layout=cscaled -o window_padding_width=0 -e sh -c 'printf \\\"\\e[?25l\\\"; clear; sleep infinity' & sleep 0.6; " ..
+    " -o background_image_layout=cscaled -o window_padding_width=0 -e sh -c 'printf \\\"\\e[?25l\\\"; clear; sleep infinity' & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
-    "kitty -e zsh -c 'cava; exec zsh' &" ..
+    "kitty -e zsh -c '/home/Luminara/.config/hypr/scripts/cava-eq.sh --dash; exec zsh' &" ..
     "\""))
 
 -- green2
 hl.bind(mainMod .. " + SHIFT + CTRL + 8", hl.dsp.exec_cmd("sh -c \"" ..
-    "/home/luminara/.config/hypr/scripts/wallpaper-sync.sh '/home/luminara/Pictures/wallpaper10.png'; " ..
-    "hyprctl dispatch workspace 1; sleep 0.3; " ..
-    "kitty -e btop & sleep 0.6; " ..
+    "/home/Luminara/.config/hypr/scripts/wallpaper-sync.sh '/home/Luminara/Pictures/wallpaper10.png'; " ..
+    "hyprctl dispatch workspace 1; sleep 0.2; " ..
+    "kitty --title btop -e /home/Luminara/.config/hypr/scripts/btop-live.sh & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
-    "kitty -e pipes.sh & sleep 0.6; " ..
+    "kitty -e setpriv --pdeathsig KILL pipes.sh & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
-    "kitty -e unimatrix -s 90 -l k & sleep 0.6; " ..
+    "kitty -e unimatrix -a -s 94 -l k & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
     "kitty -o background_image=" ..
     eyePics[2] ..
-    " -o background_image_layout=cscaled -o window_padding_width=0 -e sh -c 'printf \\\"\\e[?25l\\\"; clear; sleep infinity' & sleep 0.6; " ..
+    " -o background_image_layout=cscaled -o window_padding_width=0 -e sh -c 'printf \\\"\\e[?25l\\\"; clear; sleep infinity' & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
-    "kitty -e zsh -c 'cava; exec zsh' &" ..
+    "kitty -e zsh -c '/home/Luminara/.config/hypr/scripts/cava-eq.sh --dash; exec zsh' &" ..
     "\""))
 
 -- purple
 hl.bind(mainMod .. " + SHIFT + CTRL + 9", hl.dsp.exec_cmd("sh -c \"" ..
-    "/home/luminara/.config/hypr/scripts/wallpaper-sync.sh '/home/luminara/Pictures/wallpaper22.jpg'; " ..
-    "hyprctl dispatch workspace 1; sleep 0.3; " ..
-    "kitty -e btop & sleep 0.6; " ..
+    "/home/Luminara/.config/hypr/scripts/wallpaper-sync.sh '/home/Luminara/Pictures/wallpaper22.jpg'; " ..
+    "hyprctl dispatch workspace 1; sleep 0.2; " ..
+    "kitty --title btop -e /home/Luminara/.config/hypr/scripts/btop-live.sh & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
-    "kitty -e pipes.sh & sleep 0.6; " ..
+    "kitty -e setpriv --pdeathsig KILL pipes.sh & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
-    "kitty -e unimatrix -s 90 -l k & sleep 0.6; " ..
+    "kitty -e unimatrix -a -s 94 -l k & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
     "kitty -o background_image=" ..
     eyePics[3] ..
-    " -o background_image_layout=cscaled -o window_padding_width=0 -e sh -c 'printf \\\"\\e[?25l\\\"; clear; sleep infinity' & sleep 0.6; " ..
+    " -o background_image_layout=cscaled -o window_padding_width=0 -e sh -c 'printf \\\"\\e[?25l\\\"; clear; sleep infinity' & sleep 0.2; " ..
     "hyprctl dispatch layoutmsg preselect r; " ..
-    "kitty -e zsh -c 'cava; exec zsh' &" ..
+    "kitty -e zsh -c '/home/Luminara/.config/hypr/scripts/cava-eq.sh --dash; exec zsh' &" ..
     "\""))
 
 ----   HYPRSHOT   ----
 
-hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("hyprshot -m window"))
-hl.bind(mainMod .. " + delete", hl.dsp.exec_cmd("hyprshot -m output"))
-hl.bind(mainMod .. " + SHIFT + X", hl.dsp.exec_cmd("hyprshot -m region"))
+-- screenshot.sh saves into ~/Pictures/screenshots, copies to the clipboard,
+-- then opens a save dialog asking where the file should end up. Cancelling
+-- the dialog keeps it in ~/Pictures/screenshots.
+local screenshot = "/home/Luminara/.config/hypr/scripts/screenshot.sh"
+
+hl.bind(mainMod .. " + X", hl.dsp.exec_cmd(screenshot .. " -m window"))
+hl.bind(mainMod .. " + delete", hl.dsp.exec_cmd(screenshot .. " -m output"))
+hl.bind(mainMod .. " + SHIFT + X", hl.dsp.exec_cmd(screenshot .. " -m region"))
 
 
 -- Move focus with mainMod + arrow keys
@@ -295,6 +316,21 @@ hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "left" }))
 hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
 hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "up" }))
 hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "down" }))
+
+
+---- SCROLLING WORKSPACE ----
+-- Workspace 6 uses Hyprland's built-in scrolling layout (niri / PaperWM style):
+-- windows are columns on an endless strip and the view scrolls sideways.
+-- Every other workspace stays dwindle, so the dashboards keep their tiling.
+-- Super+left/right already focus the next column; these add the rest.
+hl.workspace_rule({ workspace = "6", layout = "scrolling" })
+hl.bind(mainMod .. " + CTRL + left", hl.dsp.layout("move -col"))   -- scroll the strip
+hl.bind(mainMod .. " + CTRL + right", hl.dsp.layout("move +col"))
+hl.bind(mainMod .. " + bracketleft", hl.dsp.layout("colresize -0.1"))  -- narrower column
+hl.bind(mainMod .. " + bracketright", hl.dsp.layout("colresize +0.1")) -- wider column
+hl.bind(mainMod .. " + backslash", hl.dsp.layout("colresize +conf"))   -- cycle 1/3, 1/2, 2/3, full
+hl.bind(mainMod .. " + equal", hl.dsp.layout("fit active"))            -- fit column into view
+hl.bind(mainMod .. " + minus", hl.dsp.layout("expel"))                 -- window -> its own column
 
 
 ----    WINDOW    ----
@@ -324,39 +360,27 @@ end)
 
 ----     CHANGE    ----
 ----   WALLPAPER   ----
-for i = 2, 9 do
-    hl.bind(mainMod .. " + ALT + " .. i,
-        hl.dsp.exec_cmd("waypaper --wallpaper '" .. wallpapers[i] .. "'"))
-end
+-- Every wallpaper bind goes through wallpaper-sync.sh. That script is the one
+-- place that changes the image AND re-runs pywal, so there is no longer a
+-- shortcut that swaps the wallpaper while leaving waybar, rofi, kitty and the
+-- window borders on the old palette.
+local wallpaperSync = "/home/Luminara/.config/hypr/scripts/wallpaper-sync.sh"
 
-for i = 2, 9 do
-    hl.bind(mainMod .. " + SHIFT + ALT + " .. i,
-        hl.dsp.exec_cmd("sh -c \"echo 'Key: " ..
-            i ..
-            " Path: " ..
-            wallpapers[i] ..
-            "' >> /tmp/wallpaper_debug.log; waypaper --wallpaper '" ..
-            wallpapers[i] ..
-            "' && wal -i '" ..
-            wallpapers[i] ..
-            "' >> /tmp/wallpaper_debug.log 2>&1; ln -sf '" ..
-            wallpapers[i] ..
-            "' ~/.cache/wal/current_wallpaper; python3 ~/.config/fastfetch/recolor_frames.py; ~/.config/rofi/generate_transparency.sh; pkill -x waybar; while pgrep -x waybar > /dev/null; do sleep 0.1; done; setsid waybar &\""))
-end
-
-for i = 2, 9 do
-    hl.bind(mainMod .. " + CTRL + ALT + " .. i,
-        hl.dsp.exec_cmd("/home/luminara/.config/hypr/scripts/wallpaper-sync.sh '" .. wallpapers[i] .. "'"))
+for key, path in pairs(wallpapers) do
+    local cmd = hl.dsp.exec_cmd(wallpaperSync .. " '" .. path .. "'")
+    hl.bind(mainMod .. " + ALT + " .. key, cmd)
+    hl.bind(mainMod .. " + SHIFT + ALT + " .. key, cmd)
+    hl.bind(mainMod .. " + CTRL + ALT + " .. key, cmd)
 end
 
 
 ----  INCREASE OR  ----
 ---- DECREASE BLUR ----
 
-hl.bind(mainMod .. " + ALT + Up", hl.dsp.exec_cmd("/home/luminara/.config/hypr/scripts/blur-adjust.sh size up"))
-hl.bind(mainMod .. " + ALT + Down", hl.dsp.exec_cmd("/home/luminara/.config/hypr/scripts/blur-adjust.sh size down"))
-hl.bind(mainMod .. " + ALT + Right", hl.dsp.exec_cmd("/home/luminara/.config/hypr/scripts/blur-adjust.sh passes up"))
-hl.bind(mainMod .. " + ALT + Left", hl.dsp.exec_cmd("/home/luminara/.config/hypr/scripts/blur-adjust.sh passes down"))
+hl.bind(mainMod .. " + ALT + Up", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/blur-adjust.sh size up"))
+hl.bind(mainMod .. " + ALT + Down", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/blur-adjust.sh size down"))
+hl.bind(mainMod .. " + ALT + Right", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/blur-adjust.sh passes up"))
+hl.bind(mainMod .. " + ALT + Left", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/blur-adjust.sh passes down"))
 
 
 -- Switch workspaces with mainMod + [0-9]
@@ -377,7 +401,7 @@ hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
 
 -- Move/resize windows with mainMod + LMB/RMB and dragging
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
-hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = false })
 
 -- Laptop multimedia keys for volume and LCD brightness
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"),
@@ -390,6 +414,19 @@ hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURC
     { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), { locked = true, repeating = true })
+---- POWER PROFILE ----
+-- Cycles power-saver -> balanced -> performance via power-profiles-daemon.
+-- This is NOT fan control: this laptop exposes no fan interface to Linux.
+-- It changes how hard the CPU may work; the EC decides the fans from that.
+--
+-- Bound to plain F7: `wev` reports keycode 73 / sym F7 for this key, so the
+-- old "XF86Launch7" (which is KEY_F16) never matched.
+--
+-- Unlike the XF86 media keys above, F7 is an ordinary function key that
+-- applications use. Hyprland takes it globally, so F7 no longer reaches any
+-- window. Switch to a modifier combination if you need it back in apps.
+hl.bind("F7", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/power-profile-toggle.sh"),
+    { locked = true })
 
 
 -- Requires playerctl
@@ -431,7 +468,7 @@ hl.window_rule({
 -- This chord previously spawned a 1x1 transparent "dummy-unfocus" kitty as a
 -- focus-event test helper; that helper is gone, the window rule above is now
 -- unused, and a stop shortcut is the more useful thing to have here.
-hl.bind(mainMod .. " + SHIFT + Escape", hl.dsp.exec_cmd("/home/luminara/.config/hypr/scripts/term-scramble-disable.sh"))
+hl.bind(mainMod .. " + SHIFT + Escape", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/term-scramble-disable.sh"))
 
 -- Manual test trigger for the terminal-only text-scramble effect (see
 -- ~/.config/hypr/scripts/term-scramble-trigger.sh): scrambles the focused
@@ -445,4 +482,4 @@ hl.bind(mainMod .. " + SHIFT + Escape", hl.dsp.exec_cmd("/home/luminara/.config/
 -- reload-stability issues) - scramble-trigger.sh/scramble-listener.sh/
 -- scramble-disable.sh are dead code kept only in case they're wanted for
 -- reference, and are not wired to anything anymore.
-hl.bind(mainMod .. " + SHIFT + G", hl.dsp.exec_cmd("/home/luminara/.config/hypr/scripts/term-scramble-manual.sh"))
+hl.bind(mainMod .. " + SHIFT + G", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/term-scramble-manual.sh"))
