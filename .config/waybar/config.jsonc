@@ -1,38 +1,245 @@
-/* ---- 💫 https://github.com/JaKooLit 💫 ---- */
-
-// ### Minimal - Long ### //
-
+// Floating-island waybar: transparent, blurred (see the waybar layer_rule in
+// hypr/config/aesthetics.lua), coloured from pywal (~/.cache/wal/colors-waybar.css).
 {
-  "include": "~/.config/waybar/modules",
   "layer": "top",
-  //"mode": "dock",
+  "position": "top",
   "exclusive": true,
   "passthrough": false,
-  "position": "top",
-  "spacing": 6,
-  "fixed-center": true,
   "ipc": true,
-  "margin-top": 5,
-  "margin-left": 20,
-  "margin-right": 20,
+  "height": 32,
+  "margin-top": 6,
+  "margin-left": 10,
+  "margin-right": 10,
+  "spacing": 8,
+  "reload_style_on_change": true,
 
   "modules-left": [
-    "custom/menu",
-    "custom/separator#blank_2",
-    "hyprland/workspaces#pacman",
-    "custom/separator#blank_2",
-    "mpris",
-    "custom/swaync",
-    "tray",
+    "custom/launcher",
+    "hyprland/workspaces",
+    "hyprland/window"
   ],
-  "modules-center": ["clock"],
+  "modules-center": [
+    "group/media",
+    "clock"
+  ],
   "modules-right": [
-    "group/motherboard",
-    "custom/separator#blank_2",
-    "group/laptop",
-    "custom/separator#blank_2",
-    "group/audio",
-    "custom/separator#blank_2",
-    "custom/power",
+    "group/stats",
+    "group/controls",
+    "battery",
+    "custom/notifications",
+    "custom/power"
   ],
+
+  // ── left ────────────────────────────────────────────────────────────────
+  "custom/launcher": {
+    "format": "󰣇",
+    "tooltip": false,
+    "on-click": "pkill rofi || rofi -show drun -modi run,drun,filebrowser,window"
+  },
+
+  "hyprland/workspaces": {
+    "format": "{icon}",
+    "format-icons": { "default": "", "active": "", "urgent": "" },
+    "persistent-workspaces": { "*": 5 },
+    "show-special": false,
+    "all-outputs": true,
+    "on-click": "activate",
+    "on-scroll-up": "hyprctl dispatch workspace e+1",
+    "on-scroll-down": "hyprctl dispatch workspace e-1"
+  },
+
+  "hyprland/window": {
+    "format": "{title}",
+    "max-length": 42,
+    "separate-outputs": true,
+    "rewrite": {
+      "(.*) — Mozilla Firefox": "󰈹  $1",
+      "(.*) - zsh": "  $1",
+      "(.*) - kitty": "  $1",
+      "^$": "󰇄  Desktop"
+    }
+  },
+
+  // ── centre ──────────────────────────────────────────────────────────────
+  "group/media": {
+    "orientation": "horizontal",
+    "modules": ["custom/cava", "mpris"]
+  },
+
+  "custom/cava": {
+    "exec": "~/.config/waybar/scripts/cava.sh",
+    "format": "{}",
+    "tooltip": false
+  },
+
+  "mpris": {
+    "format": "{player_icon}  {dynamic}",
+    "format-paused": "{status_icon}  {dynamic}",
+    "dynamic-order": ["artist", "title"],
+    "dynamic-separator": "  ·  ",
+    "dynamic-len": 34,
+    "player-icons": { "default": "󰎆", "spotify": "", "firefox": "󰈹", "mpv": "󰐹" },
+    "status-icons": { "paused": "󰏤" },
+    "on-click": "playerctl play-pause",
+    "on-click-right": "playerctl next",
+    "on-click-middle": "playerctl previous",
+    "on-scroll-up": "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 3%+",
+    "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 3%-",
+    "tooltip-format": "{player}: {title} — {artist}\n{album}"
+  },
+
+  "clock": {
+    "interval": 1,
+    "format": "󰥔  {:%H:%M}",
+    "format-alt": "󰃭  {:%A, %d %B %Y   %H:%M:%S}",
+    "tooltip-format": "<tt><small>{calendar}</small></tt>",
+    "calendar": {
+      "mode": "month",
+      "weeks-pos": "right",
+      "on-scroll": 1,
+      "format": {
+        "months": "<span color='#ffead3'><b>{}</b></span>",
+        "days": "<span color='#ecc6d9'>{}</span>",
+        "weeks": "<span color='#99ffdd'><b>W{}</b></span>",
+        "weekdays": "<span color='#ffcc66'><b>{}</b></span>",
+        "today": "<span color='#ff6699'><b><u>{}</u></b></span>"
+      }
+    },
+    "actions": {
+      "on-click": "shift_reset",
+      "on-click-right": "mode",
+      "on-scroll-up": "shift_up",
+      "on-scroll-down": "shift_down"
+    }
+  },
+
+  // ── right ───────────────────────────────────────────────────────────────
+  "tray": { "icon-size": 15, "spacing": 8 },
+
+  // Hover the CPU chip to slide the rest of the stats out.
+  "group/stats": {
+    "orientation": "horizontal",
+    "drawer": {
+      "transition-duration": 350,
+      "transition-left-to-right": false,
+      "click-to-reveal": false
+    },
+    "modules": ["cpu", "memory", "temperature", "disk"]
+  },
+
+  "cpu": {
+    "interval": 2,
+    "format": "󰍛  {usage}%",
+    "on-click": "kitty --title btop btop"
+  },
+  "memory": {
+    "interval": 5,
+    "format": "󰾆  {used:0.1f}G",
+    "tooltip-format": "{used:0.1f} GiB of {total:0.1f} GiB  ({percentage}%)",
+    "on-click": "kitty --title btop btop"
+  },
+  "temperature": {
+    "interval": 5,
+    "hwmon-path": ["/sys/class/hwmon/hwmon1/temp1_input", "/sys/class/thermal/thermal_zone0/temp"],
+    "critical-threshold": 85,
+    "format": "󰈸  {temperatureC}°",
+    "format-critical": "󰸁  {temperatureC}°"
+  },
+  "disk": {
+    "interval": 30,
+    "path": "/",
+    "format": "󰋊  {percentage_used}%",
+    "tooltip-format": "{used} used of {total} on {path}"
+  },
+
+  "group/controls": {
+    "orientation": "horizontal",
+    "modules": ["network", "bluetooth", "backlight", "wireplumber", "pulseaudio#mic"]
+  },
+
+  "network": {
+    "interval": 3,
+    "format-wifi": "{icon}",
+    "format-ethernet": "󰌘",
+    "format-disconnected": "󰤮",
+    "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+    "tooltip-format-wifi": "{essid}  {signalStrength}%\n  {bandwidthUpBytes}   {bandwidthDownBytes}\n{ipaddr}",
+    "tooltip-format-ethernet": "{ifname}\n{ipaddr}",
+    "tooltip-format-disconnected": "Disconnected",
+    "on-click": "kitty --title nmtui nmtui"
+  },
+  "bluetooth": {
+    "format": "󰂯",
+    "format-off": "󰂲",
+    "format-disabled": "󰂲",
+    "format-connected": "󰂱  {num_connections}",
+    "tooltip-format": "{controller_alias}  ({status})",
+    "tooltip-format-connected": "{device_enumerate}",
+    "tooltip-format-enumerate-connected": "{device_alias}  {device_battery_percentage}%",
+    "on-click": "blueman-manager"
+  },
+  "backlight": {
+    "device": "intel_backlight",
+    "format": "{icon}  {percent}%",
+    "format-icons": ["󰃞", "󰃟", "󰃠"],
+    "on-scroll-up": "brightnessctl -e4 -n2 set 5%+",
+    "on-scroll-down": "brightnessctl -e4 -n2 set 5%-",
+    "smooth-scrolling-threshold": 1
+  },
+  "wireplumber": {
+    "format": "{icon}  {volume}%",
+    "format-muted": "󰝟  muted",
+    "format-icons": ["󰕿", "󰖀", "󰕾"],
+    "scroll-step": 3,
+    "max-volume": 100,
+    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+    "on-click-right": "blueman-manager",
+    "tooltip-format": "{node_name}"
+  },
+  "pulseaudio#mic": {
+    "format": "{format_source}",
+    "format-source": "󰍬",
+    "format-source-muted": "󰍭",
+    "scroll-step": 3,
+    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle",
+    "tooltip-format": "{source_desc}  {source_volume}%"
+  },
+
+  "battery": {
+    "interval": 10,
+    "states": { "good": 80, "warning": 30, "critical": 15 },
+    "format": "{icon}  {capacity}%",
+    "format-charging": "󰂄  {capacity}%",
+    "format-plugged": "󰚥  {capacity}%",
+    "format-full": "󰁹  {capacity}%",
+    "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+    "tooltip-format": "{timeTo}  ·  {power:.1f} W"
+  },
+
+  "custom/notifications": {
+    "exec": "swaync-client -swb",
+    "return-type": "json",
+    "format": "{icon}",
+    "format-icons": {
+      "notification": "󱅫",
+      "none": "󰂜",
+      "dnd-notification": "󰂛",
+      "dnd-none": "󰪑",
+      "inhibited-notification": "󱅫",
+      "inhibited-none": "󰂜",
+      "dnd-inhibited-notification": "󰂛",
+      "dnd-inhibited-none": "󰪑"
+    },
+    "escape": true,
+    "tooltip": false,
+    "on-click": "sleep 0.1 && swaync-client -t -sw",
+    "on-click-right": "swaync-client -d -sw"
+  },
+
+  "custom/power": {
+    "format": "⏻",
+    "tooltip": false,
+    "on-click": "wlogout",
+    "on-click-right": "~/.config/hypr/scripts/lockscreen.sh"
+  }
 }

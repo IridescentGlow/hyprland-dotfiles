@@ -5,7 +5,7 @@
 /* --- 👍 designed by https://github.com/Krautt  👍 --- */
 
 *{
-	font-family: "JetBrains Mono Nerd Font";
+	font-family: "JetBrains Mono Nerd Font", "MesloLGS Nerd Font", "Symbols Nerd Font", monospace;
 	font-weight: bold;
 	min-height: 0;	
 	/* set font-size to 100% if font scaling is set to 1.00 using nwg-look */
