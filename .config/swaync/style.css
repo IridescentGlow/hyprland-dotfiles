@@ -1,6 +1,6 @@
 * {
-    font-size: 14px;
-    font-family: "Noto Sans";
+    font-size: 11px;
+    font-family: "Roboto", "Geist", "Noto Sans";
     transition: 100ms;
     box-shadow: unset;
 }
@@ -15,7 +15,7 @@
     margin-bottom: 6px;
     margin-left: 8px;
     margin-right: 8px;
-    min-height: 70px;
+    min-height: 56px;
 }
 
 .control-center .notification-row .notification-background .notification,
@@ -551,4 +551,25 @@
 .notification-row .notification-background .notification .notification-default-action:hover {
     background: rgba(255, 255, 255, 0.08);
     border-radius: 1.159rem;
+}
+
+/* Volume slider: the generic .control-center trough/slider rules above make it
+   transparent and 0.27rem wide, so give the volume widget its own visible one. */
+.control-center .widget-volume trough {
+    background-color: rgba(255, 255, 255, 0.25);
+    border-radius: 9999px;
+    min-height: 6px;
+    min-width: 0;
+}
+
+.control-center .widget-volume trough highlight {
+    background-color: #ff9f34;
+    border-radius: 9999px;
+}
+
+.control-center .widget-volume trough slider {
+    background-color: #ff9f34;
+    border-radius: 9999px;
+    min-width: 14px;
+    min-height: 14px;
 }

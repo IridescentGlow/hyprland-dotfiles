@@ -1,12 +1,12 @@
 {
-  "$schema": "/home/luminara/.config/swaync/configSchema.json",
+  "$schema": "/home/Luminara/.config/swaync/configSchema.json",
   "control-center-height": 2,
   "control-center-layer": "overlay",
   "control-center-margin-bottom": 0,
   "control-center-margin-left": 0,
   "control-center-margin-right": 10,
   "control-center-margin-top": 0,
-  "control-center-width": 500,
+  "control-center-width": 400,
   "cssPriority": "user",
   "control-center-positionX": "right",
   "control-center-positionY": "center",
@@ -16,16 +16,29 @@
   "image-visibility": "when-available",
   "keyboard-shortcuts": true,
   "layer": "overlay",
-  "notification-body-image-height": 100,
-  "notification-body-image-width": 200,
-  "notification-icon-size": 40,
+  "notification-body-image-height": 80,
+  "notification-body-image-width": 160,
+  "notification-icon-size": 32,
   "notification-inline-replies": true,
   "notification-visibility": {},
-  "notification-window-width": 400,
+  "notification-window-width": 330,
   "positionX": "right",
   "positionY": "top",
   "script-fail-notify": true,
-  "scripts": {},
+  "scripts": {
+    "notification-sound-critical": {
+      "exec": "mpg123 -q /home/Luminara/Documents/System/sounds/notification-alert.mp3",
+      "urgency": "Critical"
+    },
+    "notification-sound-normal": {
+      "exec": "mpg123 -q /home/Luminara/Documents/System/sounds/notification-normal.mp3",
+      "urgency": "Normal"
+    },
+    "notification-sound-low": {
+      "exec": "mpg123 -q /home/Luminara/Documents/System/sounds/notification-normal.mp3",
+      "urgency": "Low"
+    }
+  },
   "timeout": 10,
   "timeout-critical": 0,
   "timeout-low": 5,

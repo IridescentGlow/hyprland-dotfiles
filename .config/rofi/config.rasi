@@ -1,13 +1,17 @@
-@import "/home/luminara/.cache/wal/colors-rofi-dark.rasi"
+@import "/home/Luminara/.cache/wal/colors-rofi-dark.rasi"
+@import "/home/Luminara/.cache/wal/colors-rofi-alpha.rasi"
 
 * {
     bg-col:        @background;
-    bg-col-right:  @background;
-    sel-col:       @color1;
-    border-col:    @color2;
+    bg-col-right:  @bg-col-alpha;
+    sel-col:       @color2;
     outer-border:  @urgent-background;
     fg-col:        #ffffff;
     fg-muted:      @color8;
+
+    /* unselected rows blend into the translucent right pane */
+    normal-background:           transparent;
+    alternate-normal-background: transparent;
 }
 
 configuration {
@@ -16,7 +20,7 @@ configuration {
     icon-theme:                 "Papirus";
     display-drun:               "";
     drun-display-format:        "{icon} {name}";
-    font:                       "JetBrainsMono Font 11";
+    font:                       "Roboto 9";
 }
 
 window {
@@ -26,7 +30,7 @@ window {
     border:            3px;
     border-color:      @outer-border;
     border-radius:     14px;
-    background-color:  @bg-col;
+    background-color:  transparent;
 }
 
 mainbox {
@@ -41,7 +45,7 @@ wallpaperbox {
     width:             350px;
     padding:           0px;
     margin:            0px;
-    background-image:  url("/home/luminara/.cache/wal/current_wallpaper", height);
+    background-image:  url("/home/Luminara/.cache/wal/rofi-wallpaper.png", width);
     border-radius:      14px 0px 0px 14px;
 }
 
@@ -55,7 +59,7 @@ rightbox {
 }
 
 inputbar {
-    background-color:  @sel-col;
+    background-color:  @bg-col-input;
     border-radius:      8px;
     padding:            10px 12px;
     children:          [ entry ];
@@ -77,6 +81,10 @@ listview {
     dynamic:            true;
 }
 
+scrollbar {
+    background-color:  transparent;
+}
+
 element {
     padding:            8px;
     border:             0px;
@@ -87,19 +95,20 @@ element {
 }
 
 element-icon {
+    background-color:  transparent;
     size:               24px;
     vertical-align:      0.5;
 }
 
 element-text {
+    background-color:  transparent;
     padding:            0px 10px;
     vertical-align:      0.5;
     text-color:          inherit;
 }
 
 element selected {
-    border:              10px;
-    border-color:        @border-col;
+    border:              0px;
     border-radius:        8px;
     background-color:    @sel-col;
     text-color:           @fg-col;
