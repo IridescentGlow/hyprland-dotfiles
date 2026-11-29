@@ -12,6 +12,7 @@ refresh rate rather than a series of discrete crops.
   daemon:        wallpaper-parallax.py
   change image:  wallpaper-parallax.py --set /path/to/image.jpg
   nudge/retune:  wallpaper-parallax.py --reload
+  pre-scale:     wallpaper-parallax.py --warm /path/a.jpg /path/b.png ...
 
 Tunables live in CONFIG below. Each also reads an env var, which is read once
 at startup -- so to try a setting, restart the daemon with it set:
@@ -22,6 +23,46 @@ at startup -- so to try a setting, restart the daemon with it set:
 Edit CONFIG to make a value stick, since autostart launches it with no env.
 """
 
+import os
+import socket
+import sys
+
+
+# ----------------------------------------------------------- fast client ----
+# --set/--reload/--quit only write one line to the daemon's socket. Doing that
+# before importing GTK makes a wallpaper change start ~100 ms sooner.
+
+def _socket_path():
+    # Same place GLib.get_user_runtime_dir() resolves to.
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp",
+                        "hypr-wallpaper-parallax.sock")
+
+
+def send_command(command):
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(2.0)
+            s.connect(_socket_path())
+            s.sendall((command + "\n").encode())
+        return 0
+    except OSError as exc:
+        print(f"parallax daemon not reachable ({exc})", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__" and len(sys.argv) > 1:
+    _flag = sys.argv[1]
+    if _flag == "--set":
+        if len(sys.argv) < 3:
+            print("usage: wallpaper-parallax.py --set <image>", file=sys.stderr)
+            sys.exit(2)
+        sys.exit(send_command("img " + os.path.abspath(os.path.expanduser(sys.argv[2]))))
+    if _flag == "--reload":
+        sys.exit(send_command("reload"))
+    if _flag == "--quit":
+        sys.exit(send_command("quit"))
+
+
 import ctypes
 
 # gtk4-layer-shell must be loaded before GTK initialises the Wayland display,
@@ -30,12 +71,11 @@ ctypes.CDLL("libgtk4-layer-shell.so.0")
 
 import atexit
 import glob
+import hashlib
 import json
 import math
-import os
 import signal
-import socket
-import sys
+import threading
 
 import gi
 
@@ -471,6 +511,119 @@ class ParallaxSurface(Gtk.Widget):
 
 # ------------------------------------------------------------ texture cache --
 
+# Screen-sized copies of wallpapers. A full-resolution decode is slow -- a
+# 15360x8640 JPEG takes ~1.8 s per monitor -- and it happens on the main thread
+# right before the wipe can start. A cached copy decodes in a few ms.
+CACHE_DIR = os.path.join(GLib.get_user_cache_dir(), "hypr-wallpaper-parallax")
+CACHE_MIN_DECODE_US = 80_000   # only cache images slower than this to decode
+CACHE_MAX_FILES = 64
+
+
+def cover_size(src_w, src_h, target_w, target_h):
+    """Size to decode a src_w x src_h image at so it covers the target box."""
+    # Cover the requested box, but never load bigger than the source --
+    # any upscaling is cheaper done by the GPU at draw time.
+    scale = min(max(target_w / src_w, target_h / src_h), 1.0)
+    out_w = max(1, int(round(src_w * scale)))
+    out_h = max(1, int(round(src_h * scale)))
+    # Stay inside the usual 8192px GL texture limit.
+    if out_w > 8192 or out_h > 8192:
+        shrink = min(8192 / out_w, 8192 / out_h)
+        out_w = max(1, int(out_w * shrink))
+        out_h = max(1, int(out_h * shrink))
+    return out_w, out_h
+
+
+def _source_key(path):
+    st = os.stat(path)
+    return hashlib.sha1(f"{path}:{st.st_mtime_ns}:{st.st_size}".encode()).hexdigest()[:16]
+
+
+def cached_copy(path, box_w, box_h):
+    """The smallest cached copy of `path` that covers a box_w x box_h screen,
+    as (file, width, height), or None. Copies keep the source's aspect, so a
+    copy covers the box when it is at least as large in both directions --
+    no need to read the (possibly huge) original to know."""
+    try:
+        key = _source_key(path)
+    except OSError:
+        return None
+    best = None
+    for f in glob.glob(os.path.join(CACHE_DIR, key + "-*x*.*")):
+        try:
+            w, h = (int(n) for n in os.path.basename(f)[17:].split(".")[0].split("x"))
+        except ValueError:
+            continue
+        # 1px slack for rounding in cover_size().
+        if w >= box_w - 1 and h >= box_h - 1 and (best is None or w * h < best[0]):
+            best = (w * h, f, w, h)
+    return best[1:] if best else None
+
+
+def save_copy(path, pixbuf):
+    """Cache `pixbuf`, an already-scaled decode of `path`. Thread-safe."""
+    try:
+        key = _source_key(path)
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        ext, kind, opts = (("png", "png", ([], [])) if pixbuf.get_has_alpha()
+                           else ("jpg", "jpeg", (["quality"], ["95"])))
+        final = os.path.join(
+            CACHE_DIR, f"{key}-{pixbuf.get_width()}x{pixbuf.get_height()}.{ext}")
+        tmp = f"{final}.{threading.get_ident()}.tmp"
+        pixbuf.savev(tmp, kind, *opts)
+        os.replace(tmp, final)
+        # Oldest copies go first once the cache is full.
+        files = sorted(glob.glob(os.path.join(CACHE_DIR, "*-*x*.*")), key=os.path.getmtime)
+        for old in files[:-CACHE_MAX_FILES]:
+            os.remove(old)
+    except Exception as exc:
+        log("cannot cache", path, exc)
+
+
+def monitor_box():
+    """Largest surface size, in buffer pixels, over all current monitors."""
+    try:
+        monitors = json.loads(hypr_query("j/monitors") or "[]")
+    except json.JSONDecodeError:
+        monitors = []
+    box_w = box_h = 0
+    for mon in monitors:
+        scale = mon.get("scale") or 1.0
+        factor = math.ceil(scale)   # GTK's integer scale factor
+        box_w = max(box_w, round(mon["width"] / scale * factor))
+        box_h = max(box_h, round(mon["height"] / scale * factor))
+    return box_w, box_h
+
+
+def warm_cache(paths):
+    """Pre-scale `paths` for the current monitors, so switching to any of them
+    never waits on a full-resolution decode. Run as a client, not the daemon."""
+    box_w, box_h = monitor_box()
+    if not box_w:
+        print("warm: no monitors", file=sys.stderr)
+        return 1
+    box_w = int(box_w * CONFIG["max_zoom"])
+    box_h = int(box_h * CONFIG["max_zoom"])
+    made = 0
+    for path in paths:
+        path = os.path.realpath(os.path.expanduser(path))
+        try:
+            if cached_copy(path, box_w, box_h):
+                continue      # already cached
+            fmt, src_w, src_h = GdkPixbuf.Pixbuf.get_file_info(path)[0:3]
+            if not fmt:
+                continue
+            out_w, out_h = cover_size(src_w, src_h, box_w, box_h)
+            if (out_w, out_h) == (src_w, src_h):
+                continue      # small enough to load directly
+            save_copy(path, GdkPixbuf.Pixbuf.new_from_file_at_scale(path, out_w, out_h, False))
+            made += 1
+        except Exception as exc:
+            print(f"warm: {path}: {exc}", file=sys.stderr)
+    print(f"warm: {made} new, {len(paths) - made} already fine ({box_w}x{box_h})")
+    return 0
+
+
 class TextureLoader:
     """Loads images downscaled to roughly the size they'll be drawn at."""
 
@@ -483,30 +636,37 @@ class TextureLoader:
         if key in self._cache:
             return self._cache[key]
 
-        try:
-            fmt, src_w, src_h = GdkPixbuf.Pixbuf.get_file_info(path)[0:3]
-        except Exception as exc:  # unreadable / not an image
-            log("cannot inspect", path, exc)
-            return None
-        if not fmt or not src_w or not src_h:
-            log("not a loadable image:", path)
-            return None
+        copy = cached_copy(path, target_w, target_h)
+        if copy:
+            # Checked before touching the original: just probing the header
+            # of a huge JPEG takes GdkPixbuf over a second. A cached copy is
+            # decoded once at its own size and shared by every monitor it
+            # covers; the GPU does the small remaining scale.
+            source, out_w, out_h = copy
+            src_w, src_h = out_w, out_h
+            key = (source,)
+            if key in self._cache:
+                return self._cache[key]
+        else:
+            source = path
+            try:
+                fmt, src_w, src_h = GdkPixbuf.Pixbuf.get_file_info(path)[0:3]
+            except Exception as exc:  # unreadable / not an image
+                log("cannot inspect", path, exc)
+                return None
+            if not fmt or not src_w or not src_h:
+                log("not a loadable image:", path)
+                return None
+            out_w, out_h = cover_size(src_w, src_h, target_w, target_h)
 
-        # Cover the requested box, but never load bigger than the source --
-        # any upscaling is cheaper done by the GPU at draw time.
-        scale = min(max(target_w / src_w, target_h / src_h), 1.0)
-        out_w = max(1, int(round(src_w * scale)))
-        out_h = max(1, int(round(src_h * scale)))
-        # Stay inside the usual 8192px GL texture limit.
-        if out_w > 8192 or out_h > 8192:
-            shrink = min(8192 / out_w, 8192 / out_h)
-            out_w = max(1, int(out_w * shrink))
-            out_h = max(1, int(out_h * shrink))
-
         try:
+            started = GLib.get_monotonic_time()
             pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
-                path, out_w, out_h, False
+                source, out_w, out_h, False
             )
+            if (source == path
+                    and GLib.get_monotonic_time() - started > CACHE_MIN_DECODE_US):
+                threading.Thread(target=save_copy, args=(path, pixbuf), daemon=True).start()
             fmt = (
                 Gdk.MemoryFormat.R8G8B8A8
                 if pixbuf.get_has_alpha()
@@ -528,7 +688,9 @@ class TextureLoader:
         while len(self._cache) >= 4:
             self._cache.pop(next(iter(self._cache)))
         self._cache[key] = texture
-        log(f"loaded {os.path.basename(path)} {src_w}x{src_h} -> {out_w}x{out_h}")
+        log(f"loaded {os.path.basename(path)} "
+            + ("from cached copy" if source != path else f"{src_w}x{src_h}")
+            + f" -> {out_w}x{out_h}")
         return texture
 
 
@@ -542,7 +704,7 @@ class ParallaxApp:
         )
         self.app.connect("activate", self.on_activate)
         self.loader = TextureLoader()
-        self.windows = {}          # connector -> (window, surface)
+        self.windows = {}          # GdkMonitor -> (window, surface)
         self.image_path = None
         self.hold = None
         self.event_stream = None
@@ -606,21 +768,24 @@ class ParallaxApp:
         display = Gdk.Display.get_default()
         if display is None:
             return
-        live = {}
+        # Keyed by the monitor object, not its connector name: a monitor
+        # hot-plugged after startup (the TV) has no connector yet when GDK
+        # announces it, and a guessed name never matched Hyprland's, so that
+        # surface never got a workspace and the wallpaper stayed still.
+        live = []
         monitors = display.get_monitors()
         for i in range(monitors.get_n_items()):
             monitor = monitors.get_item(i)
-            name = monitor.get_connector() or f"monitor-{i}"
-            live[name] = monitor
-            if name not in self.windows:
-                self.create_window(name, monitor)
+            live.append(monitor)
+            if monitor not in self.windows:
+                self.create_window(monitor)
 
-        for name in list(self.windows):
-            if name not in live:
-                window, _ = self.windows.pop(name)
+        for monitor in list(self.windows):
+            if monitor not in live:
+                window, _ = self.windows.pop(monitor)
                 window.destroy()
 
-    def create_window(self, name, monitor):
+    def create_window(self, monitor):
         window = Gtk.Window(application=self.app)
         window.set_decorated(False)
 
@@ -649,9 +814,11 @@ class ParallaxApp:
         window.set_child(surface)
         window.present()
 
-        self.windows[name] = (window, surface)
+        self.windows[monitor] = (window, surface)
         surface.connect("map", lambda *_: self.refresh_workspaces(animate=False))
-        log("surface created for", name)
+        # The connector name can arrive after the monitor does.
+        monitor.connect("notify::connector", lambda *_: self.refresh_workspaces(animate=False))
+        log("surface created for", monitor.get_connector() or "(connector pending)")
 
     # -- hyprland events ---------------------------------------------------
 
@@ -710,7 +877,8 @@ class ParallaxApp:
         mapping = active_workspace_per_monitor()
         if not mapping:
             return False
-        for name, (_, surface) in self.windows.items():
+        for monitor, (_, surface) in self.windows.items():
+            name = monitor.get_connector()
             if name in mapping:
                 surface.set_workspace(mapping[name], animate=animate)
             elif len(mapping) == 1:
@@ -830,19 +998,6 @@ def daemon_alive():
         return False
 
 
-def send_command(command):
-    path = control_socket_path()
-    try:
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-            s.settimeout(2.0)
-            s.connect(path)
-            s.sendall((command + "\n").encode())
-        return 0
-    except OSError as exc:
-        print(f"parallax daemon not reachable ({exc})", file=sys.stderr)
-        return 1
-
-
 def main(argv):
     if len(argv) > 1:
         flag = argv[1]
@@ -855,6 +1010,8 @@ def main(argv):
             return send_command("reload")
         if flag == "--quit":
             return send_command("quit")
+        if flag == "--warm":
+            return warm_cache(argv[2:])
         if flag in ("-h", "--help"):
             print(__doc__)
             return 0

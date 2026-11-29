@@ -19,12 +19,7 @@ set -u
 
 WALLPAPER="${1:-}"
 SCRIPTS="$HOME/.config/hypr/scripts"
-
-# One run at a time. Two quick wallpaper keypresses used to interleave, so the
-# image could end up from one run and the palette from the other. Queued runs
-# execute in order, which makes the last keypress win everywhere.
-exec 9>"${XDG_RUNTIME_DIR:-/tmp}/wallpaper-sync.lock"
-flock -w 60 9 || { echo "wallpaper-sync: another run is stuck" >&2; exit 1; }
+RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
 
 if [ -z "$WALLPAPER" ]; then
     echo "usage: wallpaper-sync.sh /path/to/image" >&2
@@ -40,10 +35,23 @@ if [ ! -f "$WALLPAPER" ]; then
 fi
 
 # ---- 1. the visible wallpaper -------------------------------------------
-# The parallax surface is what's on screen; it wipes to the new image.
+# Straight away, before the lock: the wipe never waits for a previous run's
+# re-theming. The parallax surface is the only wallpaper layer; it restores
+# its own image at login.
 "$SCRIPTS/wallpaper-parallax.py" --set "$WALLPAPER"
-# (No awww layer any more: parallax restores its own image at login, so a
-# second wallpaper daemon underneath only caused a double render at boot.)
+
+# Remember the newest request. A run that is no longer the newest by the time
+# it gets the lock skips the theming -- the newer run will do it -- so quick
+# successive picks always end with the last one's palette, and don't queue
+# up a full re-theme each.
+REQUEST="$RUNTIME/wallpaper-sync.latest"
+printf '%s\n' "$WALLPAPER" > "$REQUEST"
+
+# One theming run at a time, so the palette files are never written by two
+# runs at once.
+exec 9>"$RUNTIME/wallpaper-sync.lock"
+flock -w 60 9 || { echo "wallpaper-sync: another run is stuck" >&2; exit 1; }
+[ "$(cat "$REQUEST" 2>/dev/null)" = "$WALLPAPER" ] || exit 0
 
 # ---- 2. colours ----------------------------------------------------------
 # rofi's left pane renders this symlink directly.
@@ -59,8 +67,11 @@ ln -sfn "$WALLPAPER" "$HOME/.cache/wal/current_wallpaper"
 # overflows vertically (cropped). If it were shorter, scaling to width would
 # leave a vertical gap and rofi tiles gaps -- which is what made the image
 # look duplicated.
-magick "$WALLPAPER" -resize 700x1030^ -gravity center -extent 700x1030 \
-    "$HOME/.cache/wal/rofi-wallpaper.png" 2>/dev/null
+#
+# Runs alongside wal (it only needs the image). jpeg:size lets libjpeg decode
+# a huge JPEG straight at a fraction of its size instead of all of it.
+magick -define jpeg:size=1400x2060 "$WALLPAPER" -resize 700x1030^ -gravity center \
+    -extent 700x1030 "$HOME/.cache/wal/rofi-wallpaper.png" 2>/dev/null &
 
 # Regenerates ~/.cache/wal/{colors,colors-waybar.css,colors-rofi-dark.rasi,...}
 # -n skips setting the desktop wallpaper (we already did that ourselves).
@@ -70,9 +81,13 @@ if ! wal -i "$WALLPAPER" -n -q; then
     exit 1
 fi
 
+# ---- 3. everything that reads those colours ------------------------------
+# These only read the regenerated palette and don't depend on each other, so
+# they run concurrently; the run (and the lock) ends when all have finished.
+
 # rofi's translucent panel colours, derived from the new palette.
 [ -x "$HOME/.config/rofi/generate_transparency.sh" ] && \
-    "$HOME/.config/rofi/generate_transparency.sh"
+    "$HOME/.config/rofi/generate_transparency.sh" &
 
 # wal only recolours open terminals *live* (escape sequences). A terminal
 # reset -- which pipes.sh does, as does `reset` -- throws live changes away and
@@ -82,22 +97,37 @@ fi
 for sock in /tmp/kitty-socket-*; do
     [ -S "$sock" ] || continue
     timeout 3 kitty @ --to "unix:$sock" set-colors --all --configured \
-        "$HOME/.cache/wal/colors-kitty.conf" >/dev/null 2>&1
+        "$HOME/.cache/wal/colors-kitty.conf" >/dev/null 2>&1 &
 done
 
-# ---- 3. everything that reads those colours ------------------------------
 [ -f "$HOME/.config/fastfetch/recolor_frames.py" ] && \
-    python3 "$HOME/.config/fastfetch/recolor_frames.py" >/dev/null 2>&1
+    python3 "$HOME/.config/fastfetch/recolor_frames.py" >/dev/null 2>&1 &
 
-[ -x "$SCRIPTS/btop-pywal-theme.sh" ] && "$SCRIPTS/btop-pywal-theme.sh"
+[ -x "$SCRIPTS/btop-pywal-theme.sh" ] && "$SCRIPTS/btop-pywal-theme.sh" &
 
 # Hyprland's active window border, from colour 5 of the new palette.
 BORDER_COLOR=$(sed -n '5p' "$HOME/.cache/wal/colors" | tr -d '#')
 if [ -n "$BORDER_COLOR" ]; then
-    hyprctl eval "hl.config({ general = { col = { active_border = 'rgb($BORDER_COLOR)' } } })" >/dev/null
+    hyprctl eval "hl.config({ general = { col = { active_border = 'rgb($BORDER_COLOR)' } } })" >/dev/null &
 fi
 
-# waybar reads its CSS only at startup, so it has to be restarted.
-"$SCRIPTS/waybar-restart.sh"
+# Running cava / cybervis dashboards pick up the new palette live.
+{
+    "$SCRIPTS/wal-accent.py" > "$RUNTIME/cybervis-accent"
+    pkill -USR2 -x cybervis-clean 2>/dev/null
+    pkill -USR2 -f 'bash .*neo-wal.sh' 2>/dev/null
+} &
+"$SCRIPTS/cava-eq.sh" --regen 9>&- &
 
+# Firefox (Pywalfox extension) re-reads the new palette, if installed.
+command -v pywalfox >/dev/null && timeout 5 pywalfox update >/dev/null 2>&1 9>&- &
+
+# Vesktop's theme background becomes the new wallpaper. It restyles live from
+# its QuickCSS file, so nothing needs restarting.
+[ -x "$SCRIPTS/vesktop-wallpaper.sh" ] && "$SCRIPTS/vesktop-wallpaper.sh" "$WALLPAPER" &
+
+# waybar reads its CSS only at startup, so it has to be restarted.
+"$SCRIPTS/waybar-restart.sh" &
+
+wait
 notify-send "Wallpaper updated" "$(basename "$WALLPAPER")" -t 1500

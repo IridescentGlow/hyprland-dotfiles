@@ -61,7 +61,17 @@ EOF
 chmod 644 "$TMP_THEME"
 mv -f "$TMP_THEME" "$THEME_FILE"
 
-# btop only reads its theme at startup. SIGUSR2 makes every running btop
-# reload config + theme in place, so the new colours show up without
-# restarting it. No-op if btop isn't running.
-pkill -USR2 -x btop 2>/dev/null || true
+# Apply the theme to every running btop. SIGUSR2 reloads it in place, but
+# (btop 1.4.7) leaves the battery meter in btop's start-up colours, so a btop
+# running under btop-live.sh is restarted instead: the wrapper is told first,
+# so it brings btop straight back in the same window. A plain `btop` gets the
+# in-place reload, the best that can be done for it.
+for pid in $(pgrep -x btop); do
+    parent=$(ps -o ppid= -p "$pid" | tr -d ' ')
+    if [ -n "$parent" ] && grep -qa 'btop-live.sh' "/proc/$parent/cmdline" 2>/dev/null; then
+        kill -USR1 "$parent" && kill -TERM "$pid"
+    else
+        kill -USR2 "$pid"
+    fi
+done 2>/dev/null
+exit 0

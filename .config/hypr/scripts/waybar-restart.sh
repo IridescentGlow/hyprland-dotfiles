@@ -18,4 +18,5 @@ for _ in $(seq 1 30); do
     sleep 0.1
 done
 
-setsid waybar >/dev/null 2>&1 &
+# 9>&- : don't hand wallpaper-sync.sh's lock to waybar and its helper scripts.
+setsid waybar 9>&- >/dev/null 2>&1 &
