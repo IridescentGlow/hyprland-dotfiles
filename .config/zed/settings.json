@@ -7,6 +7,12 @@
 // custom settings, run `zed: open default settings` from the
 // command palette (cmd-shift-p / ctrl-shift-p)
 {
+  "telemetry": {
+    "diagnostics": false,
+    "metrics": false,
+    "anthropic_retention": false
+  },
+  "base_keymap": "VSCode",
   "agent_servers": {
     "cursor": {
       "type": "registry"
@@ -24,11 +30,11 @@
     "light": "Zed (Default)",
     "dark": "Material Icon Theme"
   },
-  "ui_font_size": 16,
+  "ui_font_size": 16.0,
   "buffer_font_size": 15,
   "theme": {
     "mode": "dark",
     "light": "One Light",
-    "dark": "Transparent Prism - Frost",
+    "dark": "Transparent Prism",
   },
 }

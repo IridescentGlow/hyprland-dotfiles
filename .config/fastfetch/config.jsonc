@@ -147,6 +147,13 @@
       "key": "Disk",
       "folders": "/" // disk_show=('/')
     },
+    {
+      "type": "battery",
+      "key": "Battery",
+      // Default format leads with the battery model name ("GAD-640"),
+      // which is noise. Charge, state and time left are the useful bits.
+      "format": "{capacity} [{status}] - {time-formatted} remaining"
+    },
 
     {
       "type": "colors",

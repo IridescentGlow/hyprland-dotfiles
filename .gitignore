@@ -6,3 +6,8 @@
 graphify-out/cache/
 graphify-out/.graphify_*
 graphify-out/cost.json
+
+# Regenerated on every wallpaper change; backups and caches.
+.config/fastfetch/frames_pywal/
+__pycache__/
+*.bak*

@@ -1,6 +1,13 @@
 [Unit]
-Description=Battery level alert
+Description=Battery alerts (charger in/out, low, 80% reached)
+# Hyprland does not activate graphical-session.target on this system, so this
+# hangs off default.target instead -- otherwise the unit would never start.
 
 [Service]
-Type=oneshot
-ExecStart=/home/luminara/.config/hypr/scripts/battery-alert.sh
+Type=simple
+ExecStart=%h/.config/hypr/scripts/battery-alert-watch.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
