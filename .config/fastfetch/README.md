@@ -12,32 +12,41 @@
 
 ##  Features
   - Minimal info layout 
-  - **Animated Ascii** via `animated-fastfetch.sh` 
-  - Fast load.
+  - **Animated `splash`**: an ASCII scene plays beside fastfetch's info, and the prompt stays usable while it does
+  - Follows the pywal palette, and recolours live when the wallpaper changes
+  - Fast load: each scene is rendered once per size and palette, then cached
 
 ![Fastfetch Demo Png](../../assets/demo-fastfetch.png)
 
 ```
 fastfetch/  
-├── config.conf  
-├── myascii.txt  
-├── animated-fastfetch.sh  
-├── frames_colour/  
-├── demo.gif  
-└── demo.png  
+├── config.jsonc         fastfetch's info layout
+├── splash/  
+│   ├── splash.py        renders, caches and plays the scenes
+│   └── splash.zsh       the `splash` command and its shell hooks
+├── recolor_frames.py    tints frames_compressed/ with pywal (the classic scene)
+└── frames_compressed/  
 ```
 
 ## Usage
-Add to your `~/.bashrc` or `~/.zshrc` (or whatever shell rc you use):
+Add to your `~/.zshrc` (zsh only):
 ```
-####  Animated Fastfetch Splash
-if [[ -n $PS1 ]]; then
-   ~/.config/fastfetch/animated-fastfetch.sh 0.05
-  clear
-fi
+source ~/.config/fastfetch/splash/splash.zsh
 ```
-Frames live in `frames_colour` can be changed to whatever.
+Then:
+```
+splash               the default scene: arch, or $SPLASH_SCENE if set
+splash <scene>       arch | blackhole | tux | darknet | breach | neuralink | classic
+splash list          what each scene is
+splash stop          freeze the animation where it is
+```
+Keep typing while it plays. It pauses while a command runs, and stops once
+output scrolls it away or the screen is cleared, like a normal fastfetch.
 
-**Note:** animated-fastfetch.sh caches your fastfetch setting for faster load, SO if you make edits please remember to `rm -f ~/.cache/fastfetch.txt`.. I'm aware there is fast fetch. 
- 
+Needs `python3` with numpy and Pillow (`pacman -S python-numpy python-pillow`).
+Colours come from `~/.cache/wal/colors`, with a built-in palette if pywal
+isn't set up.
 
+**Note:** frames are cached in `~/.cache/splash`. `hypr/scripts/wallpaper-sync.sh`
+runs `splash.py prerender` after `wal`, so the next splash starts instantly with
+the new colours; a scene renders itself on first use otherwise (about a second).

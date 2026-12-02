@@ -80,6 +80,8 @@ ZSH_THEME="powerlevel10k/powerlevel10k"
 plugins=(git)
 
 source $ZSH/oh-my-zsh.sh
+# `splash [scene]` (see `splash list`): animated fastfetch, prompt stays usable
+source ~/.config/fastfetch/splash/splash.zsh
 source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
 source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 
@@ -120,11 +122,6 @@ autoload -Uz compinit && compinit
 
 #CUTSOM/EXPERIMENTAL
 #
-# Animated splash (interactive shells only)
-# if [[ -n $PS1 ]]; then
-#     ~/.config/fastfetch/animated-fastfetch.sh 0.05 5
-# fi
-
 # add-zsh-hook precmd show_splash
 
 export PATH=~/.npm-global/bin:$PATH
@@ -134,4 +131,3 @@ export PATH=~/.npm-global/bin:$PATH
 # Added by Antigravity CLI installer
 export PATH="/home/luminara/.local/bin:$PATH"
 export LIBVIRT_DEFAULT_URI="qemu:///system"
-alias splash='~/.config/fastfetch/animated-fastfetch.sh 0.05'

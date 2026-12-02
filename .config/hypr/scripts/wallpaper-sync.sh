@@ -100,8 +100,17 @@ for sock in /tmp/kitty-socket-*; do
         "$HOME/.cache/wal/colors-kitty.conf" >/dev/null 2>&1 &
 done
 
-[ -f "$HOME/.config/fastfetch/recolor_frames.py" ] && \
-    python3 "$HOME/.config/fastfetch/recolor_frames.py" >/dev/null 2>&1 &
+# fastfetch splash: recolour the classic frames, then pre-render every splash
+# scene for the new palette so the next `splash` starts instantly. That part
+# is detached (setsid -f): it takes a few seconds and nothing waits on it.
+# Splashes already playing recolour themselves.
+{
+    [ -f "$HOME/.config/fastfetch/recolor_frames.py" ] && \
+        python3 "$HOME/.config/fastfetch/recolor_frames.py" >/dev/null 2>&1
+    [ -f "$HOME/.config/fastfetch/splash/splash.py" ] && \
+        setsid -f nice -n 10 python3 "$HOME/.config/fastfetch/splash/splash.py" prerender \
+            </dev/null >/dev/null 2>&1 9>&-
+} &
 
 [ -x "$SCRIPTS/btop-pywal-theme.sh" ] && "$SCRIPTS/btop-pywal-theme.sh" &
 
