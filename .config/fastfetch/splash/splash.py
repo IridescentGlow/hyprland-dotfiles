@@ -385,13 +385,14 @@ def _rot(theta, tilt):
     return rx @ ry
 
 
-def render_arch(H, pal, nframes=140):
-    """The Arch logo as a solid extruded emblem: it rests facing you, then makes
-    one full turn in perspective. Face and walls take two palette accents, a
-    key light glints across the face and a rim light catches the edges."""
+def _emblem_frames(H, W, pal, poses, cam_d=6.5, depth=0.15):
+    """The Arch logo as a solid extruded emblem, one frame per pose (rotation,
+    offset of its centre from the camera, key light position). Face and walls
+    take two palette accents, a key light glints across the face and a rim
+    light catches the edges. cam_d sets the field of view: at that distance
+    the logo, facing you, fills most of the height."""
     import numpy as np
     from PIL import Image, ImageDraw
-    W = round(H * CELL_ASPECT * 1.14)
     primary, secondary = accents(pal)
     dark, light = pal[0], pal[15]
     lut_face = gradient([mix(dark, primary, 0.35), primary, mix(primary, light, 0.6), light])
@@ -399,7 +400,6 @@ def render_arch(H, pal, nframes=140):
 
     poly = arch_polygon()
     n = len(poly)
-    depth = 0.15
     front = np.c_[poly, np.full(n, depth)]
     back = np.c_[poly, np.full(n, -depth)]
     nxt = np.roll(np.arange(n), -1)
@@ -410,7 +410,6 @@ def render_arch(H, pal, nframes=140):
 
     sx, sy = 4, 9
     iw, ih = W * sx, H * sy
-    cam_d = 6.5
     ay = 1.2 / cam_d
     ax = ay * W / (H * CELL_ASPECT)
     px = ((np.arange(iw) + 0.5) / iw * 2 - 1) * ax
@@ -428,12 +427,7 @@ def render_arch(H, pal, nframes=140):
     fill_dir = unit(np.array([0.62, -0.25, 0.74]))
     ramp = " .-:=+osyhdmN"
     frames = []
-    for fi in range(nframes):
-        t = fi / nframes
-        theta = 2 * math.pi * (t - math.sin(2 * math.pi * t) / (2 * math.pi))
-        tilt = 0.06 + 0.05 * math.sin(2 * math.pi * t)
-        R = _rot(theta, tilt)
-        off = np.array([0.0, 0.0, -cam_d])
+    for R, off, key_pos in poses:
         q = quads @ R.T + off
         wn = wall_n @ R.T
         cap_n = R @ np.array([0.0, 0.0, 1.0])
@@ -464,7 +458,6 @@ def render_arch(H, pal, nframes=140):
         ray = rays[mask]
         hit = ray * (np.sum(nrm * planes_p[k], 1) / np.sum(nrm * ray, 1))[:, None]
         view = unit(-hit)
-        key_pos = np.array([-2.4 + 1.2 * math.cos(2 * math.pi * t), 2.6, -cam_d + 3.6])
         lk = unit(key_pos - hit)
         diff = np.clip(np.sum(nrm * lk, 1), 0, None)
         spec = np.clip(np.sum(nrm * unit(lk + view), 1), 0, None) ** 36
@@ -479,6 +472,263 @@ def render_arch(H, pal, nframes=140):
         rgb[mask] = np.where((mats[k] == 0)[:, None], lut_face[li], lut_wall[li])
         cov, val, col, cx, cy = downsample(mask, value, rgb, H, W, sy, sx)
         frames.append((cell_chars(cov, val, cx, cy, ramp), col))
+    return frames
+
+
+def render_arch(H, pal, nframes=140):
+    """The Arch emblem rests facing you, then makes one full turn in perspective."""
+    import numpy as np
+    cam_d = 6.5
+    poses = []
+    for fi in range(nframes):
+        t = fi / nframes
+        theta = 2 * math.pi * (t - math.sin(2 * math.pi * t) / (2 * math.pi))
+        tilt = 0.06 + 0.05 * math.sin(2 * math.pi * t)
+        poses.append((_rot(theta, tilt), np.array([0.0, 0.0, -cam_d]),
+                      np.array([-2.4 + 1.2 * math.cos(2 * math.pi * t), 2.6, -cam_d + 3.6])))
+    return _emblem_frames(H, round(H * CELL_ASPECT * 1.14), pal, poses, cam_d)
+
+
+def _turn(axis, a):
+    """Rotation by angle a about an axis (Rodrigues)."""
+    import numpy as np
+    x, y, z = np.asarray(axis, float) / np.linalg.norm(axis)
+    k = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    return np.eye(3) + math.sin(a) * k + (1 - math.cos(a)) * k @ k
+
+
+def _tumble(t):
+    """Rotation and drift at loop time t (0..1) of something tumbling freely
+    through space, like a thrown object: it spins about a tilted axis of its
+    own while that axis swings around and nods, so all three axes keep turning
+    at once, at an even pace (6-7 degrees a frame over 260 frames). It drifts
+    slowly in x, y and z as it goes. Every motion completes whole cycles over
+    the loop, so it repeats seamlessly."""
+    import numpy as np
+    tau = 2 * math.pi
+    nod = _turn((1, 0, 0.3), 0.5 + 0.3 * math.sin(2 * tau * t)) @ _turn((0, 0, 1), 0.25 * math.sin(3 * tau * t + 1))
+    R = _turn((-0.3, 1.0, 0.25), tau * t) @ nod @ _turn((0.35, 0.85, 0.4), 4 * tau * t)
+    off = np.array([0.15 * math.sin(tau * t + 0.7), 0.08 * math.sin(2 * tau * t), 0.6 * math.sin(tau * t + 2.1)])
+    return R, off
+
+
+def _fit_distance(points, ax, ay):
+    """How far back an object must sit for all its points (camera space,
+    centred on it) to project inside the frame."""
+    import numpy as np
+    return max(np.max(points[:, 2] + np.abs(points[:, 0]) / (0.95 * ax)),
+               np.max(points[:, 2] + np.abs(points[:, 1]) / (0.95 * ay)))
+
+
+def render_arch3d(H, pal, nframes=260):
+    """The Arch emblem tumbling freely through space (see _tumble)."""
+    import numpy as np
+    W = round(H * CELL_ASPECT * 1.14)
+    cam_d, depth = 6.5, 0.15
+    tau = 2 * math.pi
+    ay = 1.2 / cam_d
+    ax = ay * W / (H * CELL_ASPECT)
+    poly = arch_polygon()
+    verts = np.r_[np.c_[poly, np.full(len(poly), depth)], np.c_[poly, np.full(len(poly), -depth)]]
+    motion = [_tumble(fi / nframes) for fi in range(nframes)]
+    # one distance, so only the drift moves it in z
+    back = np.array([0.0, 0.0, max(_fit_distance(verts @ R.T + off, ax, ay) for R, off in motion)])
+    poses = []
+    for fi, (R, off) in enumerate(motion):
+        centre = off - back
+        poses.append((R, centre, centre + [-2.4 + 1.2 * math.cos(tau * fi / nframes), 2.6, 3.6]))
+    return _emblem_frames(H, W, pal, poses, cam_d, depth)
+
+
+def render_adrift(H, pal, nframes=260):
+    """An astronaut adrift high above a planet: tumbling freely through space
+    (see _tumble), a snapped tether whipping behind, the visor flashing as it
+    swings through the sun, a distress beacon blinking on the helmet. Below,
+    the planet's sunlit limb with its glowing atmosphere, cloud bands drifting
+    and city lights on the night side; stars above. The suit is ray-traced
+    from ellipsoids (helmet, torso, backpack, limbs, gloves, boots), with the
+    visor and chest panel painted on."""
+    import numpy as np
+    W = round(H * CELL_ASPECT * 1.15)
+    primary, secondary = accents(pal)
+    dark, light = pal[0], pal[15]
+    lut_suit = gradient([mix(dark, primary, 0.3), mix(light, primary, 0.45), mix(light, primary, 0.15), light]).astype(float)
+    lut_trim = gradient([mix(dark, primary, 0.3), primary, mix(primary, light, 0.5), light]).astype(float)
+    lut_visor = gradient([mix(dark, secondary, 0.2), secondary, mix(secondary, light, 0.6), light]).astype(float)
+    beacon = np.array(max(pal[1:7], key=lambda c: c[0] - (c[1] + c[2]) / 2), float)
+    tau = 2 * math.pi
+    rng = np.random.default_rng(1969)
+
+    def seg(p, q, r):  # an ellipsoid spanning p..q (model space), r thick
+        p, q = np.array(p, float), np.array(q, float)
+        d = q - p
+        half = np.linalg.norm(d) / 2 + 0.35 * r
+        d /= np.linalg.norm(d)
+        axis = np.cross([0, 1, 0], d)
+        rot = _turn(axis, math.acos(np.clip(d[1], -1, 1))) if np.linalg.norm(axis) > 1e-9 else np.eye(3)
+        return (p + q) / 2, (r, half, r), rot
+
+    eye = np.eye(3)
+    # centre, radii, orientation (local -> model), material: 0 suit, 1 trim, 2 backpack
+    parts = [((0, 0.82, 0.04), (0.46, 0.46, 0.46), eye, 0),       # helmet
+             ((0, 0.10, 0), (0.46, 0.48, 0.32), eye, 0),           # torso
+             ((0, 0.16, -0.38), (0.42, 0.50, 0.17), eye, 2),       # backpack
+             ((0, -0.34, 0), (0.38, 0.24, 0.28), eye, 0)]          # hips
+    for s in (-1, 1):  # limbs flung wide, the way a body tumbles
+        parts += [(*seg((s * 0.42, 0.36, 0), (s * 0.80, 0.50, 0.05), 0.18), 0),
+                  (*seg((s * 0.80, 0.50, 0.05), (s * 1.04, 0.70, 0.14), 0.16), 0),
+                  ((s * 1.10, 0.78, 0.17), (0.15, 0.15, 0.15), eye, 1),
+                  (*seg((s * 0.20, -0.44, 0), (s * 0.42, -0.84, 0.08), 0.20), 0),
+                  (*seg((s * 0.42, -0.84, 0.08), (s * 0.54, -1.18, 0), 0.18), 0),
+                  ((s * 0.57, -1.28, 0.08), (0.18, 0.12, 0.25), eye, 1)]
+    parts = [(np.array(c, float), np.array(r, float), rot, m) for c, r, rot, m in parts]
+    helmet_c = parts[0][0]
+
+    def tether(t):  # from the backpack, slack, its free end whipping about
+        s = np.linspace(0, 1, 60)
+        lead = np.array([0.35, -0.55, -0.75]) / np.linalg.norm([0.35, -0.55, -0.75])
+        slack = np.stack([np.sin(tau * 2 * t + 4 * s + 0.5), np.sin(tau * 3 * t + 3.3 * s + 1.7),
+                          np.cos(tau * 2 * t + 5 * s)], 1)
+        return np.array([0.14, -0.2, -0.52]) + 0.8 * s[:, None] * lead + 0.25 * (s ** 1.4)[:, None] * slack
+
+    # how far back it sits: everything, tether included, stays in frame
+    dirs = np.array([d for d in itertools.product((-1, 0, 1), repeat=3) if any(d)], float)
+    dirs /= np.linalg.norm(dirs, axis=1)[:, None]
+    hull = np.concatenate([c + (dirs * r) @ rot.T for c, r, rot, _ in parts])
+    cam_d = 6.5
+    ay = 1.2 / cam_d
+    ax = ay * W / (H * CELL_ASPECT)
+    motion = [(R, off * 0.5) for R, off in (_tumble(fi / nframes) for fi in range(nframes))]
+    back = max(_fit_distance(np.r_[hull, tether(fi / nframes)] @ R.T + off, ax, ay)
+               for fi, (R, off) in enumerate(motion))
+
+    sx, sy = 3, 6
+    iw, ih = W * sx, H * sy
+    PX, PY = np.meshgrid(((np.arange(iw) + 0.5) / iw * 2 - 1) * ax, (1 - (np.arange(ih) + 0.5) / ih * 2) * ay)
+    rays = np.stack([PX, PY, -np.ones_like(PX)], -1).reshape(-1, 3)   # camera at origin
+    key = np.array([-0.45, 0.6, 0.65]) / np.linalg.norm([-0.45, 0.6, 0.65])
+    under = np.array([0.1, -1.0, 0.2]) / np.linalg.norm([0.1, -1.0, 0.2])
+    ramp = " .:-=+*#%@"
+    stars = [(int(rng.integers(0, H)), int(rng.integers(0, W)), rng.uniform(0, tau), rng.random() < 0.25)
+             for _ in range(12)]
+
+    # the planet: a huge sphere whose limb curves across the bottom of the frame
+    p_r = 1.5 * H                                   # radius, in rows
+    p_row, p_col = 0.7 * H + p_r, 0.3 * W           # centre
+    rr, cc = np.mgrid[0:H, 0:W] + 0.5
+    pdx, pdy = (cc - p_col) / CELL_ASPECT, rr - p_row
+    pd = np.hypot(pdx, pdy)
+    ground = pd < p_r
+    pn = np.stack([pdx / p_r, -pdy / p_r, np.sqrt(np.clip(1 - (pdx ** 2 + pdy ** 2) / p_r ** 2, 0, 1))], -1)
+    p_lit = np.clip(pn @ key, 0, 1)
+    city = ground & (p_lit < 0.2) & (_hash(rr, cc) > 0.9)
+    arc = np.linspace(math.pi * 1.02, math.pi * 1.98, 400)
+    limb = _curve_cells(p_row + p_r * np.sin(arc), p_col + p_r * CELL_ASPECT * np.cos(arc))
+    limb = [(r, c, ch, float(np.clip(math.cos(arc[i]) * key[0] - math.sin(arc[i]) * key[1], 0, 1)))
+            for r, c, ch, _, i in limb if 0 <= r < H and 0 <= c < W]
+    glyph_ground = np.array(list(" .:"))
+
+    def to_screen(p):
+        z = -p[..., 2]
+        return (1 - p[..., 1] / z / ay) / 2 * H, (p[..., 0] / z / ax + 1) / 2 * W, z
+
+    frames = []
+    for fi, (R, off) in enumerate(motion):
+        t = fi / nframes
+        centre = off - [0.0, 0.0, back]          # the model's origin, camera space
+        o_m = R.T @ -centre                      # the camera, model space
+        d_m = rays @ R
+        best_t = np.full(len(rays), np.inf)
+        best_k = np.full(len(rays), -1)
+        for k, (c, r, rot, _) in enumerate(parts):
+            ol = ((o_m - c) @ rot) / r
+            dl = (d_m @ rot) / r
+            a, b = np.sum(dl * dl, 1), 2 * dl @ ol
+            disc = b * b - 4 * a * (ol @ ol - 1)
+            tt = np.where(disc >= 0, (-b - np.sqrt(np.maximum(disc, 0))) / (2 * a), np.inf)
+            closer = (tt > 0) & (tt < best_t)
+            best_t, best_k = np.where(closer, tt, best_t), np.where(closer, k, best_k)
+        hit = best_k >= 0
+        kk = best_k[hit]
+        p = o_m + best_t[hit, None] * d_m[hit]
+        n_m = np.zeros_like(p)
+        mat = np.zeros(len(p), int)
+        for k, (c, r, rot, m) in enumerate(parts):
+            sel = kk == k
+            n_m[sel] = (2 * ((p[sel] - c) @ rot) / r ** 2) @ rot.T
+            mat[sel] = m
+        n_m /= np.linalg.norm(n_m, axis=1, keepdims=True)
+        # painted on: the visor across the front of the helmet, the chest panel
+        hn = (p - helmet_c) / 0.46
+        visor = (kk == 0) & (hn[:, 2] > 0.2) & (hn[:, 1] > -0.45) & (hn[:, 1] < 0.55)
+        panel = (kk == 1) & (n_m[:, 2] > 0.6) & (np.abs(p[:, 0]) < 0.18) & (p[:, 1] > -0.02) & (p[:, 1] < 0.26)
+        mat = np.where(panel, 1, mat)
+
+        n_c = n_m @ R.T
+        view = -(p @ R.T + centre)
+        view /= np.linalg.norm(view, axis=1, keepdims=True)
+        half = key + view
+        half /= np.linalg.norm(half, axis=1, keepdims=True)
+        diff = np.clip(n_c @ key, 0, None)
+        fill = np.clip(n_c @ under, 0, None)
+        ndv = np.sum(n_c * view, 1)
+        rim = (1 - np.abs(ndv)) ** 2.2
+        spec = np.clip(np.sum(n_c * half, 1), 0, None)
+        base = np.choose(mat, [0.92, 0.75, 0.7])
+        lum = base * (0.1 + 0.72 * diff + 0.14 * fill) + 0.3 * rim + 0.3 * spec ** 20
+        sky = np.clip((2 * ndv[:, None] * n_c - view)[:, 1], 0, None)   # what the visor reflects
+        lum = np.where(visor, 0.12 + 0.15 * diff + 0.25 * sky + 0.45 * rim + 1.2 * spec ** 60, lum)
+        lum = np.clip(lum, 0, 1)
+        col = np.where((mat == 1)[:, None], _lut(lut_trim, lum), _lut(lut_suit, lum))
+        col = np.where(visor[:, None], _lut(lut_visor, lum), col)
+
+        value = np.zeros(len(rays))
+        value[hit] = lum
+        rgb = np.zeros((len(rays), 3))
+        rgb[hit] = col
+        cov, val, cell_rgb, cx, cy = downsample(hit.reshape(ih, iw), value.reshape(ih, iw),
+                                                rgb.reshape(ih, iw, 3), H, W, sy, sx)
+        chars = cell_chars(cov, val, cx, cy, ramp)
+        cell_rgb = cell_rgb.astype(float)
+        depth = best_t.reshape(H, sy, W, sx).min((1, 3))
+
+        # the planet below, behind the astronaut
+        empty = chars == " "
+        band = 0.5 + 0.5 * np.sin(tau * (3 * cc / W + t) + 1.3 * rr + 0.8 * np.sin(tau * (2 * cc / W - t)))
+        gv = band ** 3 * p_lit                     # sparse cloud bands, dim: it is far away
+        show = ground & empty & (gv > 0.25)
+        chars = np.where(show, glyph_ground[np.where(gv > 0.6, 2, 1)], chars)
+        cell_rgb = np.where(show[..., None], np.array(mix(dark, primary, 0.35), float)[None, None]
+                            * (0.8 + 0.5 * gv[..., None]), cell_rgb)
+        lights = city & empty & (np.sin(tau * 4 * t + 40 * _hash(cc, rr)) > -0.3)
+        chars = np.where(lights, ".", chars)
+        cell_rgb = np.where(lights[..., None], np.array(mix(secondary, light, 0.4), float), cell_rgb)
+        for r_, c_, ch, lit in limb:   # the atmosphere along the limb
+            if chars[r_, c_] == " " or ground[r_, c_] and empty[r_, c_]:
+                chars[r_, c_] = ch
+                cell_rgb[r_, c_] = mix(mix(dark, primary, 0.5), mix(primary, light, 0.6), 0.25 + 0.75 * lit)
+        # stars, above the planet
+        for r_, c_, ph, bright in stars:
+            if chars[r_, c_] == " " and not ground[r_, c_]:
+                tw = 0.5 + 0.5 * math.sin(tau * 5 * t + ph)
+                chars[r_, c_] = "+" if bright and tw > 0.7 else "."
+                cell_rgb[r_, c_] = mix(dark, light, (0.55 if bright else 0.3) + 0.25 * tw)
+        # the tether, hidden where the body is in front of it
+        rows, cols, z = to_screen(tether(t) @ R.T + centre)
+        for r_, c_, ch, _, i in _curve_cells(rows, cols):
+            if 0 <= r_ < H and 0 <= c_ < W and (z[i] < depth[r_, c_] or chars[r_, c_] in " .+"):
+                chars[r_, c_] = ch
+                cell_rgb[r_, c_] = mix(dark, light, 0.35 + 0.4 * (1 - i / 60))
+        # the distress beacon on top of the helmet, when it faces us
+        bp = helmet_c + 0.47 * np.array([0, 0.97, -0.24])
+        pc = R @ bp + centre
+        br, bc, bz = to_screen(pc)
+        br, bc = int(br), int(bc)
+        facing = (R @ (bp - helmet_c)) @ -pc > 0
+        if fi % 26 < 2 and facing and 0 <= br < H and 0 <= bc < W and bz <= depth[br, bc] + 0.1:
+            chars[br, bc] = "*"
+            cell_rgb[br, bc] = mix(beacon, light, 0.3)
+        frames.append((chars, np.clip(cell_rgb, 0, 255).astype(np.uint8)))
     return frames
 
 
@@ -1527,6 +1777,8 @@ def classic_stamp():
 SCENES = {
     "blackhole": (render_black_hole, lambda: None, "lensed black hole with a swirling accretion disk"),
     "arch": (render_arch, lambda: None, "the Arch logo as a spinning 3D emblem"),
+    "arch3d": (render_arch3d, lambda: None, "the Arch emblem tumbling freely through space"),
+    "adrift": (render_adrift, lambda: None, "an astronaut tumbling helplessly through space, high above a planet"),
     "tux": (render_tux, lambda: None, "Tux as a hologram: built by a scan beam, turns, glitches out"),
     "darknet": (render_darknet, lambda: None, "holographic globe with data packets racing between nodes"),
     "breach": (render_breach, lambda: None, "night skyline blacked out and breached from the central tower"),

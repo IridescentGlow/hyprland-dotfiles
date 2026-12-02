@@ -1,7 +1,7 @@
 # splash: animated fastfetch that leaves the prompt usable while it plays.
 #
 #   splash            default scene ($SPLASH_SCENE, else arch)
-#   splash <scene>    blackhole | tux | darknet | breach | neuralink | arch | classic
+#   splash <scene>    arch | arch3d | adrift | blackhole | tux | darknet | breach | neuralink | classic
 #   splash stop       freeze the animation where it is
 #   splash list       show the scenes
 #
@@ -36,7 +36,7 @@ function splash {
   case $scene in
     stop) _splash_stop; return 0 ;;
     list) python3 $_splash_py list; return ;;
-    -h|--help|help) print -r -- "usage: splash [blackhole|tux|darknet|breach|neuralink|arch|classic|stop|list]"; return 0 ;;
+    -h|--help|help) print -r -- "usage: splash [arch|arch3d|adrift|blackhole|tux|darknet|breach|neuralink|classic|stop|list]"; return 0 ;;
   esac
   _splash_stop
   if [[ ! -t 1 || $TERM == (dumb|linux) ]]; then

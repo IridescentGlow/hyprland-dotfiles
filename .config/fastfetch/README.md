@@ -36,7 +36,7 @@ source ~/.config/fastfetch/splash/splash.zsh
 Then:
 ```
 splash               the default scene: arch, or $SPLASH_SCENE if set
-splash <scene>       arch | blackhole | tux | darknet | breach | neuralink | classic
+splash <scene>       arch | arch3d | adrift | blackhole | tux | darknet | breach | neuralink | classic
 splash list          what each scene is
 splash stop          freeze the animation where it is
 ```
