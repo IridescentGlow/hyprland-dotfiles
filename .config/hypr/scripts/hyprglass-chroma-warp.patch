@@ -1,0 +1,302 @@
+diff --git a/src/GlassDecoration.cpp b/src/GlassDecoration.cpp
+index 011c4c8..246e295 100644
+--- a/src/GlassDecoration.cpp
++++ b/src/GlassDecoration.cpp
+@@ -137,6 +137,49 @@ void CGlassDecoration::damageFrost() {
+     damageGlassBox(m_window.lock());
+ }
+ 
++// chroma_warp moves every frame. Rather than damage from the render (a redraw
++// every vblank), each drawn window asks for one more frame at chroma_warp_fps:
++// a window that stops being drawn (hidden workspace, glass off) stops asking.
++static void scheduleChromaWarpFrame(const PHLWINDOW& window) {
++    const auto& config = g_pGlobalState->config;
++    if (!config.chromaWarp || **config.chromaWarp <= 0.001f || !g_pEventLoopManager)
++        return;
++
++    auto& pending = g_pGlobalState->chromaWarpWindows;
++    if (std::ranges::none_of(pending, [&](const PHLWINDOWREF& w) { return w.lock() == window; }))
++        pending.emplace_back(window);
++
++    auto& timer = g_pGlobalState->chromaWarpTimer;
++    if (timer && timer->armed())
++        return;
++
++    const int  fps   = config.chromaWarpFps ? std::clamp<int>(static_cast<int>(**config.chromaWarpFps), 1, 240) : 30;
++    const auto delay = std::chrono::microseconds(1'000'000 / fps);
++    if (!timer) {
++        timer = makeShared<CEventLoopTimer>(
++            delay,
++            [](SP<CEventLoopTimer>, void*) {
++                if (!g_pGlobalState)
++                    return;
++                const auto windows = std::exchange(g_pGlobalState->chromaWarpWindows, {});
++                for (const auto& w : windows)
++                    damageGlassBox(w.lock());
++            },
++            nullptr);
++        g_pEventLoopManager->addTimer(timer);
++        return;
++    }
++    timer->updateTimeout(delay);
++}
++
++void kickChromaWarp() {
++    if (!g_pGlobalState)
++        return;
++    for (const auto& decoration : g_pGlobalState->decorations)
++        if (const auto glass = decoration.lock())
++            damageGlassBox(glass->m_window.lock());
++}
++
+ void CGlassDecoration::onActiveWindowChanged(const PHLWINDOW& activeWindow) {
+     // A closing last window is announced as active with focus already cleared.
+     const auto focus  = Desktop::focusState();
+@@ -562,6 +605,8 @@ void CGlassDecoration::renderPass(Render::CRenderContext& ctx, PHLMONITOR monito
+             damageFocusLight();
+     }
+ 
++    scheduleChromaWarpFrame(window);
++
+     const MONITORID monitorId = monitor ? monitor->m_id : -1; // -1 mirrors Hyprland's own MONITOR_INVALID
+ 
+     if (!wantsBackgroundResample(ctx, monitor, windowBox, xray)) {
+diff --git a/src/GlassDecoration.hpp b/src/GlassDecoration.hpp
+index 6dcfac3..9669dea 100644
+--- a/src/GlassDecoration.hpp
++++ b/src/GlassDecoration.hpp
+@@ -180,4 +180,9 @@ class CGlassDecoration : public IHyprWindowDecoration {
+     [[nodiscard]] std::string        resolvePresetName() const;
+ 
+     friend class CGlassPassElement;
++    friend void kickChromaWarp();
+ };
++
++// Redraws every window's glass once, so a chroma_warp switched on with
++// hyprctl eval (which sends no config.reloaded) starts moving straight away.
++void kickChromaWarp();
+diff --git a/src/GlassRenderer.cpp b/src/GlassRenderer.cpp
+index 740e086..e7c3b42 100644
+--- a/src/GlassRenderer.cpp
++++ b/src/GlassRenderer.cpp
+@@ -665,6 +665,16 @@ void applyGlassEffect(Render::CRenderContext& ctx,
+     glUniform1f(uniforms.refractionStrength,  std::isfinite(refractionStrengthValue) ? refractionStrengthValue : 0.0f);
+     glUniform1f(uniforms.noiseStrength,       resolvePresetFloat(resolveContext, &SPresetValues::noiseStrength, &SOverridableConfig::noiseStrength));
+     glUniform1f(uniforms.chromaticAberration, resolvePresetFloat(resolveContext, &SPresetValues::chromaticAberration, &SOverridableConfig::chromaticAberration));
++    {
++        const auto& cfg = resolveContext.config;
++        const float warp  = cfg.chromaWarp ? std::clamp(static_cast<float>(**cfg.chromaWarp), 0.0f, 1.0f) : 0.0f;
++        const float speed = cfg.chromaWarpSpeed ? static_cast<float>(**cfg.chromaWarpSpeed) : 1.0f;
++        // Wrapped so the float keeps its precision. The arc goes round 0.15
++        // turns a second, so 1000 s is a whole number of turns: no jump.
++        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
++        glUniform1f(uniforms.chromaWarp, warp);
++        glUniform1f(uniforms.chromaWarpTime, static_cast<float>(std::fmod(seconds * speed, 1000.0)));
++    }
+     glUniform1f(uniforms.fresnelStrength,     resolvePresetFloat(resolveContext, &SPresetValues::fresnelStrength, &SOverridableConfig::fresnelStrength));
+     glUniform1f(uniforms.specularStrength,    resolvePresetFloat(resolveContext, &SPresetValues::specularStrength, &SOverridableConfig::specularStrength));
+     glUniform1f(uniforms.specularAngle,       resolvePresetFloat(resolveContext, &SPresetValues::specularAngle, &SOverridableConfig::specularAngle));
+diff --git a/src/Globals.hpp b/src/Globals.hpp
+index 7bea61b..3d4543d 100644
+--- a/src/Globals.hpp
++++ b/src/Globals.hpp
+@@ -188,6 +188,11 @@ struct SGlobalState {
+     // BackgroundDamageObserver). Hyprland's timer list holds its own reference,
+     // so it must be removed from it, not just dropped, before the plugin unloads.
+     SP<CEventLoopTimer> deferredResampleTimer;
++    // chroma_warp's frame clock: windows drawn with it since the last tick get
++    // damaged on the next one (see GlassDecoration.cpp). Removed in PLUGIN_EXIT
++    // like the timer above.
++    SP<CEventLoopTimer>       chromaWarpTimer;
++    std::vector<PHLWINDOWREF> chromaWarpWindows;
+     // X-ray: per-monitor copy of the frame as it stood before any window was
+     // drawn, kept by CGlassSnapshotElement (see GlassSnapshotElement.hpp).
+     struct SBackgroundSnapshot {
+diff --git a/src/PluginConfig.cpp b/src/PluginConfig.cpp
+index 9979a56..e01e9c6 100644
+--- a/src/PluginConfig.cpp
++++ b/src/PluginConfig.cpp
+@@ -1,5 +1,6 @@
+ #include "PluginConfig.hpp"
+ #include "BuiltInPresets.hpp"
++#include "GlassDecoration.hpp"
+ #include "Globals.hpp"
+ 
+ #include <algorithm>
+@@ -73,6 +74,9 @@ void registerConfig(HANDLE handle) {
+     addConfigValue<Config::Values::Bool>(handle, ConfigKeys::MANAGE_WINDOW_BLUR, true);
+     addConfigValue<Config::Values::Bool>(handle, ConfigKeys::SKIP_OPAQUE_WINDOWS, true);
+     addConfigValue<Config::Values::Bool>(handle, ConfigKeys::BLUR_FOLD, true);
++    addConfigValue<Config::Values::Float>(handle, ConfigKeys::CHROMA_WARP, Config::FLOAT{0.0});
++    addConfigValue<Config::Values::Float>(handle, ConfigKeys::CHROMA_WARP_SPEED, Config::FLOAT{1.0});
++    addConfigValue<Config::Values::Int>(handle, ConfigKeys::CHROMA_WARP_FPS, Config::INTEGER{30});
+     addConfigValue<Config::Values::String>(handle, ConfigKeys::DEFAULT_THEME, Config::STRING{"dark"});
+     addConfigValue<Config::Values::String>(handle, ConfigKeys::DEFAULT_PRESET, Config::STRING{"default"});
+ 
+@@ -359,6 +363,9 @@ void initConfigPointers(HANDLE handle, SPluginConfig& config) {
+     config.manageWindowBlur  = getStaticPtr<Config::BOOL>(handle, ConfigKeys::MANAGE_WINDOW_BLUR);
+     config.skipOpaqueWindows = getStaticPtr<Config::BOOL>(handle, ConfigKeys::SKIP_OPAQUE_WINDOWS);
+     config.blurFold          = getStaticPtr<Config::BOOL>(handle, ConfigKeys::BLUR_FOLD);
++    config.chromaWarp        = getStaticPtr<Config::FLOAT>(handle, ConfigKeys::CHROMA_WARP);
++    config.chromaWarpSpeed   = getStaticPtr<Config::FLOAT>(handle, ConfigKeys::CHROMA_WARP_SPEED);
++    config.chromaWarpFps     = getStaticPtr<Config::INTEGER>(handle, ConfigKeys::CHROMA_WARP_FPS);
+     config.xpMode            = getBoolPtr(handle, "render:xp_mode");
+     config.animationsEnabled = getBoolPtr(handle, "animations:enabled");
+     config.defaultTheme  = getStringPtr(handle, ConfigKeys::DEFAULT_THEME);
+@@ -751,6 +758,7 @@ static int handleLuaConfig(lua_State* L) {
+     if (!forwardLuaConfig(L))
+         return lua_error(L);
+     lua_pop(L, 1); // hl
++    kickChromaWarp();
+     return 0;
+ }
+ 
+diff --git a/src/PluginConfig.hpp b/src/PluginConfig.hpp
+index 48c85eb..561eb31 100644
+--- a/src/PluginConfig.hpp
++++ b/src/PluginConfig.hpp
+@@ -95,6 +95,9 @@ inline constexpr auto DEFAULT_PRESET      = "plugin:hyprglass:default_preset";
+ inline constexpr auto MANAGE_WINDOW_BLUR  = "plugin:hyprglass:manage_window_blur";
+ inline constexpr auto SKIP_OPAQUE_WINDOWS = "plugin:hyprglass:skip_opaque_windows";
+ inline constexpr auto BLUR_FOLD           = "plugin:hyprglass:blur_fold";
++inline constexpr auto CHROMA_WARP         = "plugin:hyprglass:chroma_warp";
++inline constexpr auto CHROMA_WARP_SPEED   = "plugin:hyprglass:chroma_warp_speed";
++inline constexpr auto CHROMA_WARP_FPS     = "plugin:hyprglass:chroma_warp_fps";
+ 
+ // Performance diagnostics
+ inline constexpr auto DEBUG_MODE   = "plugin:hyprglass:debug:mode";
+@@ -448,6 +451,13 @@ struct SPluginConfig {
+     // Derives a smaller blur pass count from the requested radius (GlassRenderer::
+     // foldBlurPasses) instead of always running blur_iterations passes at full radius.
+     Config::BOOL* const*    blurFold          = nullptr;
++    // Chroma rim (chroma_warp, 0 = off): the edge bends the backdrop harder and
++    // disperses it, red most, green less, blue barely, strongest under an arc
++    // that circles the window. Window glass redraws at chroma_warp_fps while it
++    // is on screen; speed scales how fast the arc goes round.
++    Config::FLOAT* const*   chromaWarp        = nullptr;
++    Config::FLOAT* const*   chromaWarpSpeed   = nullptr;
++    Config::INTEGER* const* chromaWarpFps     = nullptr;
+     // Hyprland's render:xp_mode: no wallpaper or bottom layers are drawn, so
+     // there is nothing for x-ray to show.
+     BoolConfigPtr           xpMode;
+diff --git a/src/ShaderManager.cpp b/src/ShaderManager.cpp
+index 3723843..bef6414 100644
+--- a/src/ShaderManager.cpp
++++ b/src/ShaderManager.cpp
+@@ -31,6 +31,8 @@ bool CShaderManager::compileGlassProgram(SGlassProgram& glass, GlassFeatureMask
+ 
+     glassUniforms.refractionStrength  = glGetUniformLocation(program, "refractionStrength");
+     glassUniforms.noiseStrength       = glGetUniformLocation(program, "noiseStrength");
++    glassUniforms.chromaWarp          = glGetUniformLocation(program, "chromaWarp");
++    glassUniforms.chromaWarpTime      = glGetUniformLocation(program, "chromaWarpTime");
+     glassUniforms.chromaticAberration = glGetUniformLocation(program, "chromaticAberration");
+     glassUniforms.fresnelStrength     = glGetUniformLocation(program, "fresnelStrength");
+     glassUniforms.specularStrength    = glGetUniformLocation(program, "specularStrength");
+diff --git a/src/ShaderManager.hpp b/src/ShaderManager.hpp
+index d54d168..89c6ba5 100644
+--- a/src/ShaderManager.hpp
++++ b/src/ShaderManager.hpp
+@@ -11,6 +11,8 @@ struct SGlassUniforms {
+     GLint refractionStrength = -1;
+     GLint noiseStrength = -1;
+     GLint chromaticAberration = -1;
++    GLint chromaWarp = -1;
++    GLint chromaWarpTime = -1;
+     GLint fresnelStrength = -1;
+     GLint specularStrength = -1;
+     GLint glassOpacity = -1;
+diff --git a/src/Shaders.hpp b/src/Shaders.hpp
+index 2e4bc39..26340d3 100644
+--- a/src/Shaders.hpp
++++ b/src/Shaders.hpp
+@@ -40,6 +40,8 @@ uniform vec2 texUVScale;
+ uniform float refractionStrength;
+ uniform float noiseStrength;
+ uniform float chromaticAberration;
++uniform float chromaWarp;      // chroma_warp, 0..1: stronger rim bend + circling R/G/B dispersion, 0 = off
++uniform float chromaWarpTime;  // seconds * chroma_warp_speed, wrapped
+ uniform float fresnelStrength;
+ uniform float specularStrength;
+ uniform float glassOpacity;
+@@ -534,6 +536,32 @@ void main() {
+     vec2 offsetB = baseOffset * (1.0 + chromaSpread);
+ #endif
+ 
++    // ========================================
++    // CHROMA WARP (chroma_warp) — the rim bends the backdrop harder, and the
++    // bend disperses: red is pulled furthest, green less, blue barely, so the
++    // edge carries a red fringe, a dimmer green one and a faint blue one. The
++    // dispersion peaks under an arc that circles the window.
++    // ========================================
++    float cwDepth = max(-bevelSdf, 0.0) / max(monitorScale, 0.001); // logical px in from the edge
++    float cwSweep = 0.0;
++    if (chromaWarp > 0.001) {
++        vec2  fromCentre = (glassUV - 0.5) * glassBoxSizePx;
++        float around     = atan(fromCentre.y, fromCentre.x) / 6.2831853;   // one turn round the window
++        float arc        = 0.5 + 0.5 * cos(6.2831853 * (around - 0.15 * chromaWarpTime));
++        cwSweep = mix(0.2, 1.0, arc * arc * arc);                           // a bright arc over a faint floor
++        float band  = exp(-cwDepth / 28.0) * chromaWarp;                    // the rim, ~28 logical px deep
++        // and a broad bend over the whole pane, fading to nothing in the middle
++        float halfMin  = 0.5 * min(glassBoxSizePx.x, glassBoxSizePx.y) / max(monitorScale, 0.001);
++        float toMiddle = clamp(cwDepth / max(halfMin, 1.0), 0.0, 1.0);     // 0 at the rim, 1 in the middle
++        float pane  = pow(1.0 - toMiddle, 1.5) * chromaWarp;
++        vec2  pxUV  = inwardDir * monitorScale * invFullSize;               // one logical px, inward
++        vec2  bend  = pxUV * (band * 40.0 + pane * 48.0);                   // more glass bend, every channel
++        float split = band * cwSweep * 13.0;                                // dispersion on top of it
++        offsetR += bend + pxUV * split;
++        offsetG += bend + pxUV * split * 0.45;
++        offsetB += bend + pxUV * split * 0.12;
++    }
++
+     // ========================================
+     // CENTER DOME LENS (subtle magnification in the flat interior)
+     // Fades near edges so it doesn't interfere with edge refraction.
+@@ -562,9 +590,9 @@ void main() {
+     vec2 uvB = uv + offsetB + domeUV;
+ 
+ #ifdef HYPRGLASS_FEATURE_LENS_EDGE
+-    if (chromaticAberration > 0.001 && inRim) {
++    if ((chromaticAberration > 0.001 || chromaWarp > 0.001) && inRim) {
+ #else
+-    if (chromaticAberration > 0.001 && edgeProximity > 0.01) {
++    if ((chromaticAberration > 0.001 || chromaWarp > 0.001) && edgeProximity > 0.01) {
+ #endif
+         color.r = sampleBlurred(uvR).r;
+         color.g = sampleBlurred(uvG).g;
+@@ -704,6 +732,18 @@ void main() {
+         color += fresnelLight * fresnel;
+     }
+ 
++    // ========================================
++    // CHROMA WARP — the rim's own light, dispersed like the backdrop above: a
++    // red line at the edge, a dimmer green one just inside it, a faint blue
++    // one deeper, brightest under the circling arc
++    // ========================================
++    if (chromaWarp > 0.001) {
++        float r = exp(-pow((cwDepth - 1.5) / 1.6, 2.0));
++        float g = exp(-pow((cwDepth - 4.0) / 2.0, 2.0));
++        float b = exp(-pow((cwDepth - 6.5) / 2.4, 2.0));
++        color += vec3(r, 0.45 * g, 0.12 * b) * (chromaWarp * cwSweep * 0.85);
++    }
++
+     // ========================================
+     // SPECULAR — subtle top highlight (edge zone)
+     // ========================================
+diff --git a/src/main.cpp b/src/main.cpp
+index 0e2019d..fba7d80 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1111,6 +1111,13 @@ APICALL EXPORT void PLUGIN_EXIT() {
+ 
+     // a pending callback would run after dlclose
+     g_pGlobalState->shadowFixLock.reset();
++    if (auto& timer = g_pGlobalState->chromaWarpTimer) {
++        timer->cancel();
++        if (g_pEventLoopManager)
++            g_pEventLoopManager->removeTimer(timer);
++        timer.reset();
++    }
++    g_pGlobalState->chromaWarpWindows.clear();
+ 
+     // Withdraws the global and clears every callback into this plugin before
+     // anything else runs, since the helper library itself is never unloaded.

@@ -30,6 +30,7 @@ require("config/misc")
 require("config/input")
 require("config/binds")
 require("config/windows")
+require("config/terminal-glass") -- after windows/aesthetics: its kitty rule overrides theirs while on
 
 -- See https://wiki.hypr.land/Configuring/Basics/Monitors/
 
@@ -211,6 +212,10 @@ hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("swaync-client -t"))
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("sh -c '/home/Luminara/.config/hypr/scripts/waybar-toggle.sh'"))
 -- Wallpaper follows the Spotify cover: on/off (Spicetify colours are unaffected)
 hl.bind(mainMod .. " + ALT + W", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/spotify-wallpaper-toggle.sh"))
+-- Liquid-glass terminals: on/off (see config/terminal-glass.lua)
+hl.bind(mainMod .. " + ALT + G", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/terminal-glass.sh"))
+-- ...and the glass's chroma rim (red/green/blue split circling the edges): on/off
+hl.bind(mainMod .. " + SHIFT + ALT + G", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/terminal-glass.sh chroma"))
 hl.bind(mainMod .. " + ALT + N",
     hl.dsp.exec_cmd(
         "kitty --listen-on unix:/tmp/kitty-now-playing -e /home/Luminara/.config/hypr/scripts/now-playing.sh"))

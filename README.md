@@ -12,6 +12,7 @@ My personal Hyprland rice — Lua-based config, wallpaper/color sync, custom key
 - [SwayNotificationCenter (swaync)](#swaynotificationcenter-swaync)
 - [Workspace 1 — Tiled Dashboard Layout](#workspace-1--tiled-dashboard-layout)
 - [Toggle Scripts](#toggle-scripts)
+- [Liquid-Glass Terminals](#liquid-glass-terminals)
 - [Window Rules & Transparency](#window-rules--transparency)
 - [Terminal (kitty) Tricks](#terminal-kitty-tricks)
 - [GRUB Theme](#grub-theme)
@@ -105,6 +106,23 @@ Live, reload-free toggles using `hyprctl eval` (required instead of the legacy `
 | `waybar-toggle.sh` | `SUPER + B` * | Toggle waybar + adjust swaync margins to match |
 
 \* Note: these two currently share the same bind — reassign one before use.
+
+---
+
+## Liquid-Glass Terminals
+
+Apple-style liquid glass on kitty only, from the [HyprGlass](https://github.com/hyprnux/hyprglass) plugin (`pomme` preset), plus a local patch that adds a **chroma rim**: the glass bends the backdrop harder toward the edges (and broadly across the pane), and that bend splits into a red fringe, a dimmer green one and a faint blue one, brightest under an arc that circles each terminal.
+
+| Bind | Effect |
+|---|---|
+| `SUPER + ALT + G` | Glass on/off (`terminal-glass.sh`) |
+| `SUPER + SHIFT + ALT + G` | Chroma rim on/off (`terminal-glass.sh chroma`) |
+
+While glass is on, terminals lose their border, show focus by opacity (`1.0` / `0.7`) and kitty's background drops to `0.15`; window shadows go fully transparent (HyprGlass draws through Hyprland's shadow pass, so they can't be removed outright). Off puts everything back. Both states survive config reloads until logout.
+
+**Install / after every Hyprland update:** `~/.config/hypr/scripts/hyprglass-build.sh`. It builds the HyprGlass release pinned to the running Hyprland against the system headers (no sudo, no hyprpm), applies `hyprglass-chroma-warp.patch`, installs to `~/.local/lib/hyprland/hyprglass.so` and reloads. Needs `git`, `make`, `gcc`, `jq`. Until it's run, an outdated build pauses itself and `SUPER + ALT + G` falls back to Hyprland's own `acrylic` blur.
+
+Tuning lives in `config/terminal-glass.lua` (`chroma.warp`, `chroma.speed`, `chroma.fps`). The rim redraws glass terminals at 30 fps only while they're on screen; off, it costs nothing.
 
 ---
 

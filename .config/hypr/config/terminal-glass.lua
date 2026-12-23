@@ -1,0 +1,173 @@
+-- Liquid-glass terminals, toggled with SUPER + ALT + G (scripts/terminal-glass.sh).
+--
+-- Glass = the HyprGlass plugin (github.com/hyprnux/hyprglass, built and
+-- installed by scripts/hyprglass-build.sh): a refracting slab under each kitty
+-- window, with a lit bevel and a specular highlight. Its global switch is off,
+-- so only windows tagged `hyprglass_enabled` get glass; the rule below adds
+-- that tag to kitty while glass is on.
+--
+-- Without the plugin (not built yet, or paused after a Hyprland update it was
+-- not rebuilt for: run scripts/hyprglass-build.sh) glass falls back to
+-- Hyprland 0.57's `acrylic` blur. That one is compositor-wide (there is no
+-- per-window variant rule), so every blurred surface gets the material.
+--
+-- Either way the rule gives terminals no border, rounder corners and focus by
+-- opacity (the glass itself stays at full strength: HyprGlass ignores opacity
+-- rules), and the script lowers kitty's own background opacity so the glass
+-- shows through.
+--
+-- No shadows while on, on every window: HyprGlass samples its backdrop through
+-- Hyprland's shadow pass, so a `no_shadow` rule on kitty turns the glass black.
+-- Instead the shadow colour goes fully transparent and comes back when glass
+-- is off. The plugin also keeps decoration.shadow.enabled on while glass is on,
+-- so SUPER+ALT+S does nothing visible until then.
+--
+-- Global, not local: `hyprctl eval` runs in this same Lua state and needs it.
+-- A config reload builds a fresh state, so "on" is also kept in a runtime file
+-- and re-applied below; otherwise saving any config file would drop Hyprland
+-- out of glass while kitty stayed see-through. A new login starts off.
+local PLUGIN = "/home/Luminara/.local/lib/hyprland/hyprglass.so"
+
+local so = io.open(PLUGIN, "r")
+if so then
+    so:close()
+    hl.plugin.load(PLUGIN)
+end
+
+local hg = hl.plugin.hyprglass
+if hg then
+    -- Tuning: hg.preset("pomme", { ... }) overrides single values of the
+    -- built-in look; the options are in ~/.local/src/hyprglass/README.md.
+    hg.config({
+        enabled        = false,     -- only windows tagged hyprglass_enabled
+        default_theme  = "dark",
+        default_preset = "pomme",   -- the Apple look-alike
+    })
+end
+
+local runtime = os.getenv("XDG_RUNTIME_DIR") or "/tmp"
+
+TerminalGlass = {
+    active = false,
+    plugin = hg ~= nil,
+    script = "/home/Luminara/.config/hypr/scripts/terminal-glass.sh",
+    marker = runtime .. "/terminal-glass.on",
+
+    -- Chroma rim on the glass, SUPER + SHIFT + ALT + G: the edge bends the
+    -- backdrop harder and splits it, red strongest, green dimmer, blue faint,
+    -- brightest under an arc that circles each terminal. Our patch
+    -- (scripts/hyprglass-chroma-warp.patch), not upstream. On by default;
+    -- switching it off lasts until logout, like glass itself. Off costs
+    -- nothing; on redraws glass terminals at `fps` while they are on screen.
+    chroma = {
+        active = false,
+        warp   = 0.8,   -- strength, 0..1
+        speed  = 1.0,   -- how fast it moves
+        fps    = 30,
+        marker = runtime .. "/terminal-glass-chroma.off",   -- present = switched off
+    },
+
+    -- compositor-wide while on; off restores what you had
+    hidden_shadow = { color = 0x00000000 },
+
+    -- fallback material, only used without the plugin
+    blur = {
+        variant = "acrylic",
+        size    = 5,
+        passes  = 3,
+        acrylic = {
+            refraction = 30,    -- px the backdrop bends at the edges
+            bulb       = 60,    -- width of the curved edge
+            clarity    = 0.45,  -- sharp backdrop let through; higher = clearer, lower = frostier (text)
+            aberration = 0.03,
+            tint       = "rgba(eef5ff1a)",
+        },
+    },
+}
+
+-- Rule effects only apply while it is enabled; the kitty opacity rule in
+-- aesthetics.lua comes back by itself when it is switched off.
+TerminalGlass.rule = hl.window_rule({
+    name        = "terminal-glass",
+    enabled     = false,
+    match       = { class = "^(kitty)$" },
+    tag         = hg and "+hyprglass_enabled" or nil,
+    opacity     = "1.0 0.7",    -- focused, unfocused
+    rounding    = 18,
+    border_size = 0,
+})
+
+local function snapshot(tbl, prefix)
+    local out = {}
+    for k, v in pairs(tbl) do
+        if type(v) == "table" then
+            out[k] = snapshot(v, prefix .. k .. ".")
+        else
+            out[k] = hl.get_config(prefix .. k)
+        end
+    end
+    return out
+end
+
+function TerminalGlass.set(on)
+    if on == TerminalGlass.active then return end
+    if on then
+        local overrides = { shadow = TerminalGlass.hidden_shadow }
+        if not TerminalGlass.plugin then overrides.blur = TerminalGlass.blur end
+        -- remember what glass overrides, so off restores your values, not defaults
+        TerminalGlass.saved = snapshot(overrides, "decoration.")
+        hl.config({ decoration = overrides })
+        local f = io.open(TerminalGlass.marker, "w")
+        if f then f:close() end
+    else
+        hl.config({ decoration = TerminalGlass.saved })
+        TerminalGlass.saved = nil
+        os.remove(TerminalGlass.marker)
+    end
+    TerminalGlass.rule:set_enabled(on)
+    TerminalGlass.active = on
+end
+
+function TerminalGlass.toggle()
+    TerminalGlass.set(not TerminalGlass.active)
+    return TerminalGlass.active
+end
+
+-- false when the plugin can't do it (missing, paused, or built without the
+-- patch): pcall, since an unknown option is a Lua error.
+function TerminalGlass.set_chroma(on)
+    local c = TerminalGlass.chroma
+    if not hg or not pcall(hg.config, {
+        chroma_warp       = on and c.warp or 0,
+        chroma_warp_speed = c.speed,
+        chroma_warp_fps   = c.fps,
+    }) then
+        return false
+    end
+    if on then
+        os.remove(c.marker)
+    else
+        local f = io.open(c.marker, "w")
+        if f then f:close() end
+    end
+    c.active = on
+    return true
+end
+
+-- Terminals opened while glass is on start at kitty.conf's opacity; give them
+-- the glass one too.
+hl.on("window.open", function(w)
+    if TerminalGlass.active and w and w.class == "kitty" then
+        hl.exec_cmd(TerminalGlass.script .. " kitty " .. w.pid)
+    end
+end)
+
+local was_on = io.open(TerminalGlass.marker, "r")
+if was_on then
+    was_on:close()
+    TerminalGlass.set(true)
+end
+
+local chroma_off = io.open(TerminalGlass.chroma.marker, "r")
+if chroma_off then chroma_off:close() end
+TerminalGlass.set_chroma(not chroma_off)
