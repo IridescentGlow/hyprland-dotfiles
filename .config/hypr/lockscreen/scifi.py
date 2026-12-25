@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 
 HOME = os.path.expanduser("~")
 CACHE = f"{HOME}/.cache/hyprlock"
@@ -194,6 +195,16 @@ def system(s):
             {"names": rows([dim(n) for n in ("CPU", "Memory", "Disk", "Heat")]), "net": dim(f"↓ {rate(s.rx)}   ↑ {rate(s.tx)}"), "up": dim(f"Up {h} h {m} min" if h else f"Up {m} min")})
 
 
+def plain(t):
+    """Styled Unicode letters and digits (𝕆𝕣𝕕𝕖𝕣, Ｏｒｄｅｒ, Ⓞⓡⓓⓔⓡ) as ordinary ones, which
+    our font has. Everything else, Japanese and accents included, stays."""
+    def one(c):
+        n = unicodedata.normalize("NFKC", c)
+        return n if unicodedata.decomposition(c).startswith(("<font>", "<wide>", "<circle>", "<square>")) \
+            and n.isascii() and n.isalnum() else c
+    return "".join(map(one, t))
+
+
 def music(s):
     out = subprocess.run(["playerctl", "metadata", "--format", "{{status}}\t{{title}}\t{{artist}}\t{{position}}\t{{mpris:length}}"],
                          capture_output=True, text=True).stdout.rstrip("\n").split("\t")
@@ -201,6 +212,7 @@ def music(s):
     if len(out) < 5 or not out[1]:
         return [1, 0], rows(["Nothing playing", " "], 19), " ", state("Now playing")
     status, title, artist, pos, length = out[:5]
+    title, artist = plain(title), plain(artist)
     pos, length = (int(x) / 1e6 if x.isdigit() else 0 for x in (pos, length))
     cut = lambda t, n: html.escape(t if len(t) <= n else t[:n - 1].rstrip() + "…", quote=False)
     mmss = lambda t: f"{int(t) // 60}:{int(t) % 60:02d}"
