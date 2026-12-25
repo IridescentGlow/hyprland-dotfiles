@@ -13,6 +13,8 @@ My personal Hyprland rice — Lua-based config, wallpaper/color sync, custom key
 - [Workspace 1 — Tiled Dashboard Layout](#workspace-1--tiled-dashboard-layout)
 - [Toggle Scripts](#toggle-scripts)
 - [Liquid-Glass Terminals](#liquid-glass-terminals)
+- [Lock Screen](#lock-screen)
+- [Animated & Liquid Wallpapers](#animated--liquid-wallpapers)
 - [Window Rules & Transparency](#window-rules--transparency)
 - [Terminal (kitty) Tricks](#terminal-kitty-tricks)
 - [GRUB Theme](#grub-theme)
@@ -111,7 +113,7 @@ Live, reload-free toggles using `hyprctl eval` (required instead of the legacy `
 
 ## Liquid-Glass Terminals
 
-Apple-style liquid glass on kitty only, from the [HyprGlass](https://github.com/hyprnux/hyprglass) plugin (`pomme` preset), plus a local patch that adds a **chroma rim**: the glass bends the backdrop harder toward the edges (and broadly across the pane), and that bend splits into a red fringe, a dimmer green one and a faint blue one, brightest under an arc that circles each terminal.
+Apple-style liquid glass on kitty (and, with the same toggle, swaync and Rofi's apps panel), from the [HyprGlass](https://github.com/hyprnux/hyprglass) plugin (`pomme` preset), plus a local patch that adds a **chroma rim**: the glass bends the backdrop harder toward the edges (and broadly across the pane), and that bend splits into a red fringe, a dimmer green one and a faint blue one, brightest under an arc that circles each terminal.
 
 | Bind | Effect |
 |---|---|
@@ -123,6 +125,26 @@ While glass is on, terminals lose their border, show focus by opacity (`1.0` / `
 **Install / after every Hyprland update:** `~/.config/hypr/scripts/hyprglass-build.sh`. It builds the HyprGlass release pinned to the running Hyprland against the system headers (no sudo, no hyprpm), applies `hyprglass-chroma-warp.patch`, installs to `~/.local/lib/hyprland/hyprglass.so` and reloads. Needs `git`, `make`, `gcc`, `jq`. Until it's run, an outdated build pauses itself and `SUPER + ALT + G` falls back to Hyprland's own `acrylic` blur.
 
 Tuning lives in `config/terminal-glass.lua` (`chroma.warp`, `chroma.speed`, `chroma.fps`). The rim redraws glass terminals at 30 fps only while they're on screen; off, it costs nothing.
+
+---
+
+## Lock Screen
+
+A glass dashboard on a patched `hyprlock`: weather, now playing with a live visualiser, system levels, GitHub activity, and two sci-fi cards, **Ship AI** (reacts to your music) and **Data Core** (your last 64 days of contributions as a twisting cube). Card colours come from the wallpaper, and animated wallpapers keep playing behind it.
+
+![Lock screen cards](screenshots/lockscreen-cards.png)
+
+- **Install:** `~/.config/hypr/scripts/hyprlock-build.sh` builds hyprlock with `hyprlock-glass-video.patch` into `~/.local/lib/hyprlock`. Without it, `lockscreen.sh` falls back to the stock hyprlock.
+- **Needs:** Adwaita Sans, `playerctl`, `cava`, `jq`, `python-pillow`, and a logged-in `gh` for the GitHub card.
+- **Swap the top-right card:** set `$fxcard` and `$fxtitle` in `hyprlock.conf` to one of `lockscreen/shaders/scifi/` and use the same name on the `scifi.py` line in `lockscreen.sh`.
+
+---
+
+## Animated & Liquid Wallpapers
+
+`wallpaper-parallax.py` pans the wallpaper with workspaces and also plays GIFs, videos and layered scenes. Moving the cursor over the wallpaper bends it like liquid; build that part with `scripts/liquid-wallpaper/build.sh`. Firefox's new tab page (from its next start) follows the wallpaper too, and so can Spotify (`SUPER + SHIFT + ALT + W`).
+
+Waybar's cava bars are a small native module: build it with `~/.config/waybar/cava/build.sh`.
 
 ---
 
