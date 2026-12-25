@@ -1,44 +1,137 @@
+// The splash's info panel (splash.zsh pipes it to splash.py): the same facts as
+// config.jsonc, written to look like a dump from a terminal:
+// Nerd Font icons, dotted leaders, spaced-out section tags and a title in
+// Unicode's monospace letters. Plain `fastfetch` keeps config.jsonc.
+// Colours are terminal palette slots, so pywal recolours it:
+//   90 rails / dim   96 accent   97 values   37 keys   92 status
+// Keys are padded with spaces, never display.key.width: that aligns with a jump
+// to an absolute column, which would land inside the splash's logo.
+// Generated once by hand; edit freely.
 {
-  // The splash's info panel (splash.zsh pipes it to splash.py): the same
-  // facts as config.jsonc, laid out as a sci-fi HUD. Plain `fastfetch` keeps
-  // config.jsonc. Colours are terminal palette slots, so pywal recolours it:
-  //   90 rails / dim    96 accent    97 values    95 pointers    92 status
-  // Keys are padded with spaces, not display.key.width: that aligns with a
-  // jump to an absolute column, which would land inside the splash's logo.
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
-  "logo": { "type": "none" },
+  "logo": {
+    "type": "none"
+  },
   "display": {
-    "separator": " ",
-    "color": { "keys": "96", "output": "97" },
+    "separator": "",
+    "color": {
+      "keys": "96",
+      "output": "97"
+    },
     "percent": {
-      "type": ["bar", "num"],
-      "color": { "green": "96", "yellow": "93", "red": "91" }
+      "type": [
+        "bar",
+        "num"
+      ],
+      "color": {
+        "green": "96",
+        "yellow": "93",
+        "red": "91"
+      }
     },
     "bar": {
-      "char": { "elapsed": "▰", "total": "▱" },
-      "border": { "left": "", "right": "" },
-      "color": { "elapsed": "default", "total": "90" },
-      "width": 14
+      "char": {
+        "elapsed": "▰",
+        "total": "▱"
+      },
+      "border": {
+        "left": "",
+        "right": ""
+      },
+      "color": {
+        "elapsed": "default",
+        "total": "90"
+      },
+      "width": 12
     },
-    "size": { "maxPrefix": "GB", "binaryPrefix": "iec", "ndigits": 1 }
+    "size": {
+      "maxPrefix": "GB",
+      "binaryPrefix": "iec",
+      "ndigits": 1
+    }
   },
   "modules": [
-    { "type": "title", "format": "{#1;96}◢◤ {#1;97}{user-name}{#0;90} ⟁ {#1;97}{host-name} {#1;96}◥◣{#0;90}  ·  NODE ONLINE" },
-    { "type": "custom", "format": "{#90}┏━━━{#1;96} ⌬ SYSTEM {#0;90}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" },
-    { "type": "os",       "key": "{#90}┃ {#95}▸ {#1;96}OS      {#0}", "format": "{#97}{pretty-name} {#90}{arch}" },
-    { "type": "host",     "key": "{#90}┃ {#95}▸ {#1;96}CHASSIS {#0}", "format": "{#97}{name}" },
-    { "type": "kernel",   "key": "{#90}┃ {#95}▸ {#1;96}KERNEL  {#0}", "format": "{#97}{release}" },
-    { "type": "uptime",   "key": "{#90}┃ {#95}▸ {#1;96}UPTIME  {#0}", "format": "{#97}{?days}{days}d {?}{hours}h {minutes}m" },
-    { "type": "packages", "key": "{#90}┃ {#95}▸ {#1;96}MODULES {#0}", "format": "{#97}{all} {#90}packages" },
-    { "type": "shell",    "key": "{#90}┃ {#95}▸ {#1;96}SHELL   {#0}", "format": "{#97}{pretty-name} {#90}{version}" },
-    { "type": "wm",       "key": "{#90}┃ {#95}▸ {#1;96}DISPLAY {#0}", "format": "{#97}{pretty-name} {#90}{protocol-name}" },
-    { "type": "custom", "format": "{#90}┣━━━{#1;96} ⌬ CORE {#0;90}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━" },
-    { "type": "cpu",      "key": "{#90}┃ {#95}▸ {#1;96}CPU     {#0}", "format": "{#97}{name} {#90}{cores-logical}T @ {freq-max}" },
-    { "type": "gpu",      "key": "{#90}┃ {#95}▸ {#1;96}GPU     {#0}", "format": "{#97}{name} {#90}{type}" },
-    { "type": "memory",   "key": "{#90}┃ {#95}▸ {#1;96}MEMORY  {#0}", "format": "{percentage-bar} {#97}{percentage} {#90}{used} / {total}" },
-    { "type": "disk",     "key": "{#90}┃ {#95}▸ {#1;96}STORAGE {#0}", "folders": "/", "format": "{size-percentage-bar} {#97}{size-percentage} {#90}{size-used} / {size-total}" },
-    { "type": "battery",  "key": "{#90}┃ {#95}▸ {#1;96}POWER   {#0}", "format": "{capacity-bar} {#97}{capacity} {#90}{status}" },
-    { "type": "custom", "format": "{#90}┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ {#1;92}◉{#0;97} ALL SYSTEMS NOMINAL" },
-    { "type": "colors", "symbol": "block", "paddingLeft": 2 }
+    {
+      "type": "title",
+      "format": "{#1;96}󰣇  {#1;97}𝚕𝚞𝚖𝚒𝚗𝚊𝚛𝚊{#0;90} ⟨@⟩ {#1;97}𝚜𝚘𝚕𝚊𝚛𝚒𝚜𝚡"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}┌──{#96}[ {#1;97}s y s . i n f o{#0;96} ]{#0;90}─────────────────────────────────"
+    },
+    {
+      "type": "os",
+      "key": "{#90}│ {#96}  {#1;37}os {#0;90}········ ",
+      "format": "{#97}{pretty-name} {#90}{arch}"
+    },
+    {
+      "type": "host",
+      "key": "{#90}│ {#96}󰌢  {#1;37}host {#0;90}······ ",
+      "format": "{#97}{name}"
+    },
+    {
+      "type": "kernel",
+      "key": "{#90}│ {#96}  {#1;37}kernel {#0;90}···· ",
+      "format": "{#97}{release}"
+    },
+    {
+      "type": "uptime",
+      "key": "{#90}│ {#96}󰔛  {#1;37}uptime {#0;90}···· ",
+      "format": "{#97}{?days}{days}d {?}{hours}h {minutes}m"
+    },
+    {
+      "type": "packages",
+      "key": "{#90}│ {#96}󰏗  {#1;37}pkgs {#0;90}······ ",
+      "format": "{#97}{all} {#90}// pacman"
+    },
+    {
+      "type": "shell",
+      "key": "{#90}│ {#96}  {#1;37}shell {#0;90}····· ",
+      "format": "{#97}{pretty-name} {#90}v{version}"
+    },
+    {
+      "type": "wm",
+      "key": "{#90}│ {#96}󰍹  {#1;37}wm {#0;90}········ ",
+      "format": "{#97}{pretty-name} {#90}:: {protocol-name}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}├──{#96}[ {#1;97}h w . c o r e{#0;96} ]{#0;90}───────────────────────────────────"
+    },
+    {
+      "type": "cpu",
+      "key": "{#90}│ {#96}  {#1;37}cpu {#0;90}······· ",
+      "format": "{#97}{name} {#90}[{cores-logical}T @ {freq-max}]"
+    },
+    {
+      "type": "gpu",
+      "key": "{#90}│ {#96}󰢮  {#1;37}gpu {#0;90}······· ",
+      "format": "{#97}{name} {#90}[{type}]"
+    },
+    {
+      "type": "memory",
+      "key": "{#90}│ {#96}󰍛  {#1;37}mem {#0;90}······· ",
+      "format": "{percentage-bar} {#97}{percentage} {#90}{used} / {total}"
+    },
+    {
+      "type": "disk",
+      "key": "{#90}│ {#96}󰋊  {#1;37}disk {#0;90}······ ",
+      "folders": "/",
+      "format": "{size-percentage-bar} {#97}{size-percentage} {#90}{size-used} / {size-total}"
+    },
+    {
+      "type": "battery",
+      "key": "{#90}│ {#96}󰁹  {#1;37}pwr {#0;90}······· ",
+      "format": "{capacity-bar} {#97}{capacity} {#90}{status}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}└──{#96}[ {#1;97}e o f{#0;96} ]{#0;90}───────────────────────────────────────────"
+    },
+    {
+      "type": "colors",
+      "symbol": "block",
+      "paddingLeft": 2
+    }
   ]
 }
