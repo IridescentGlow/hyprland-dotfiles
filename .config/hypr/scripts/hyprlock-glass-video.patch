@@ -1,0 +1,1237 @@
+diff --git a/src/config/ConfigManager.cpp b/src/config/ConfigManager.cpp
+index a7872f5..7c3a148 100644
+--- a/src/config/ConfigManager.cpp
++++ b/src/config/ConfigManager.cpp
+@@ -273,6 +273,8 @@ void CConfigManager::init() {
+     m_config.addSpecialConfigValue("background", "reload_time", Hyprlang::INT{-1});
+     m_config.addSpecialConfigValue("background", "reload_cmd", Hyprlang::STRING{""});
+     m_config.addSpecialConfigValue("background", "crossfade_time", Hyprlang::FLOAT{-1.0});
++    m_config.addSpecialConfigValue("background", "video", Hyprlang::STRING{""});
++    m_config.addSpecialConfigValue("background", "video_fps", Hyprlang::INT{30});
+ 
+     m_config.addSpecialCategory("shape", Hyprlang::SSpecialCategoryOptions{.key = nullptr, .anonymousKeyBased = true});
+     m_config.addSpecialConfigValue("shape", "monitor", Hyprlang::STRING{""});
+@@ -286,6 +288,20 @@ void CConfigManager::init() {
+     m_config.addSpecialConfigValue("shape", "valign", Hyprlang::STRING{"center"});
+     m_config.addSpecialConfigValue("shape", "rotate", Hyprlang::FLOAT{0});
+     m_config.addSpecialConfigValue("shape", "xray", Hyprlang::INT{0});
++    m_config.addSpecialConfigValue("shape", "glass", Hyprlang::INT{0});
++    m_config.addSpecialConfigValue("shape", "shader", Hyprlang::STRING{""});
++    m_config.addSpecialConfigValue("shape", "shader_args", Hyprlang::STRING{""});
++    m_config.addSpecialConfigValue("shape", "shader_data", Hyprlang::STRING{""});
++    m_config.addSpecialConfigValue("shape", "shader_backdrop", Hyprlang::INT{0});
++    m_config.addSpecialConfigValue("shape", "shader_color", Hyprlang::INT{0xFFFFFFFF});
++    m_config.addSpecialConfigValue("shape", "shader_color2", Hyprlang::INT{0xFFFFFFFF});
++    m_config.addSpecialConfigValue("shape", "shader_color3", Hyprlang::INT{0xFFFFFFFF});
++    m_config.addSpecialConfigValue("shape", "shader_fps", Hyprlang::INT{30});
++    m_config.addSpecialConfigValue("shape", "audio_bars", Hyprlang::INT{0});
++    m_config.addSpecialConfigValue("shape", "audio_conf", Hyprlang::STRING{""});
++    m_config.addSpecialConfigValue("shape", "glass_blur", Hyprlang::FLOAT{2.0});
++    m_config.addSpecialConfigValue("shape", "glass_bend", Hyprlang::FLOAT{54.0});
++    m_config.addSpecialConfigValue("shape", "glass_chroma", Hyprlang::FLOAT{0.0});
+     m_config.addSpecialConfigValue("shape", "zindex", Hyprlang::INT{0});
+     SHADOWABLE("shape");
+     CLICKABLE("shape");
+@@ -426,6 +442,8 @@ std::vector<CConfigManager::SWidgetConfig> CConfigManager::getWidgetConfigs() {
+                 {"reload_time", m_config.getSpecialConfigValue("background", "reload_time", k.c_str())},
+                 {"reload_cmd", m_config.getSpecialConfigValue("background", "reload_cmd", k.c_str())},
+                 {"crossfade_time", m_config.getSpecialConfigValue("background", "crossfade_time", k.c_str())},
++                {"video", m_config.getSpecialConfigValue("background", "video", k.c_str())},
++                {"video_fps", m_config.getSpecialConfigValue("background", "video_fps", k.c_str())},
+             }
+         });
+         // clang-format on
+@@ -449,6 +467,20 @@ std::vector<CConfigManager::SWidgetConfig> CConfigManager::getWidgetConfigs() {
+                 {"valign", m_config.getSpecialConfigValue("shape", "valign", k.c_str())},
+                 {"rotate", m_config.getSpecialConfigValue("shape", "rotate", k.c_str())},
+                 {"xray", m_config.getSpecialConfigValue("shape", "xray", k.c_str())},
++                {"shader", m_config.getSpecialConfigValue("shape", "shader", k.c_str())},
++                {"shader_args", m_config.getSpecialConfigValue("shape", "shader_args", k.c_str())},
++                {"shader_data", m_config.getSpecialConfigValue("shape", "shader_data", k.c_str())},
++                {"shader_backdrop", m_config.getSpecialConfigValue("shape", "shader_backdrop", k.c_str())},
++                {"shader_color", m_config.getSpecialConfigValue("shape", "shader_color", k.c_str())},
++                {"shader_color2", m_config.getSpecialConfigValue("shape", "shader_color2", k.c_str())},
++                {"shader_color3", m_config.getSpecialConfigValue("shape", "shader_color3", k.c_str())},
++                {"shader_fps", m_config.getSpecialConfigValue("shape", "shader_fps", k.c_str())},
++                {"audio_bars", m_config.getSpecialConfigValue("shape", "audio_bars", k.c_str())},
++                {"audio_conf", m_config.getSpecialConfigValue("shape", "audio_conf", k.c_str())},
++                {"glass", m_config.getSpecialConfigValue("shape", "glass", k.c_str())},
++                {"glass_blur", m_config.getSpecialConfigValue("shape", "glass_blur", k.c_str())},
++                {"glass_bend", m_config.getSpecialConfigValue("shape", "glass_bend", k.c_str())},
++                {"glass_chroma", m_config.getSpecialConfigValue("shape", "glass_chroma", k.c_str())},
+                 {"zindex", m_config.getSpecialConfigValue("shape", "zindex", k.c_str())},
+                 SHADOWABLE("shape"),
+                 CLICKABLE("shape"),
+diff --git a/src/renderer/Renderer.cpp b/src/renderer/Renderer.cpp
+index 44da8b7..aa8038a 100644
+--- a/src/renderer/Renderer.cpp
++++ b/src/renderer/Renderer.cpp
+@@ -12,6 +12,8 @@
+ #include <GLES3/gl3ext.h>
+ #include <GLES2/gl2ext.h>
+ #include <algorithm>
++#include <cmath>
++#include <chrono>
+ #include "widgets/PasswordInputField.hpp"
+ #include "widgets/Background.hpp"
+ #include "widgets/Label.hpp"
+@@ -195,6 +197,31 @@ CRenderer::CRenderer() {
+     borderShader.gradientLerp          = glGetUniformLocation(prog, "gradientLerp");
+     borderShader.alpha                 = glGetUniformLocation(prog, "alpha");
+ 
++    prog                      = createProgram(TEXVERTSRC, NV12FRAGSRC);
++    nv12Shader.program        = prog;
++    nv12Shader.proj           = glGetUniformLocation(prog, "proj");
++    nv12Shader.tex            = glGetUniformLocation(prog, "tex");
++    nv12Shader.tex2           = glGetUniformLocation(prog, "tex2");
++    nv12Shader.posAttrib      = glGetAttribLocation(prog, "pos");
++    nv12Shader.texAttrib      = glGetAttribLocation(prog, "texcoord");
++
++    prog                      = createProgram(QUADVERTSRC, GLASSFRAGSRC);
++    glassShader.program       = prog;
++    glassShader.proj          = glGetUniformLocation(prog, "proj");
++    glassShader.tex           = glGetUniformLocation(prog, "tex");
++    glassShader.posAttrib     = glGetAttribLocation(prog, "pos");
++    glassShader.topLeft       = glGetUniformLocation(prog, "topLeft");
++    glassShader.fullSize      = glGetUniformLocation(prog, "fullSize");
++    glassShader.radius        = glGetUniformLocation(prog, "radius");
++    glassShader.tint          = glGetUniformLocation(prog, "tint");
++    glassShader.alpha         = glGetUniformLocation(prog, "alpha");
++    glassCopyOrigin           = glGetUniformLocation(prog, "copyOrigin");
++    glassCopySize             = glGetUniformLocation(prog, "copySize");
++    glassBlurLod              = glGetUniformLocation(prog, "blurLod");
++    glassBend                 = glGetUniformLocation(prog, "bend");
++    glassChroma               = glGetUniformLocation(prog, "chroma");
++    glassTime = glGetUniformLocation(prog, "time");
++
+     g_pAnimationManager->createAnimation(0.f, opacity, g_pConfigManager->m_AnimationTree.getConfig("fadeIn"));
+ }
+ 
+@@ -256,6 +283,144 @@ void CRenderer::renderRect(const CBox& box, const CHyprColor& col, int rounding)
+     glDisableVertexAttribArray(rectShader.posAttrib);
+ }
+ 
++GLuint CRenderer::createCustomProgram(const std::string& body) {
++    const auto COMPILE = [](GLuint type, const std::string& src) -> GLuint {
++        const GLuint SH = glCreateShader(type);
++        const char*  C  = src.c_str();
++        glShaderSource(SH, 1, &C, nullptr);
++        glCompileShader(SH);
++        GLint ok = GL_FALSE;
++        glGetShaderiv(SH, GL_COMPILE_STATUS, &ok);
++        if (ok)
++            return SH;
++        char log[2048] = {0};
++        glGetShaderInfoLog(SH, sizeof(log) - 1, nullptr, log);
++        Log::logger->log(Log::ERR, "custom shader: {}", (const char*)log);
++        glDeleteShader(SH);
++        return 0;
++    };
++    const GLuint V = COMPILE(GL_VERTEX_SHADER, CUSTOMVERTSRC), F = COMPILE(GL_FRAGMENT_SHADER, CUSTOMFRAGHEAD + body + CUSTOMFRAGTAIL);
++    GLuint       prog = 0;
++    if (V && F) {
++        prog = glCreateProgram();
++        glAttachShader(prog, V);
++        glAttachShader(prog, F);
++        glLinkProgram(prog);
++        GLint ok = GL_FALSE;
++        glGetProgramiv(prog, GL_LINK_STATUS, &ok);
++        if (!ok) {
++            Log::logger->log(Log::ERR, "custom shader: linking failed");
++            glDeleteProgram(prog);
++            prog = 0;
++        }
++    }
++    glDeleteShader(V);
++    glDeleteShader(F);
++    return prog;
++}
++
++void CRenderer::renderCustom(const CBox& box, GLuint prog, const CHyprColor& col, const SCustomShaderState& state, const std::vector<float>& args,
++                             const std::vector<float>& bars, float alpha) {
++    const auto ROUNDEDBOX = box.copy().round();
++    Mat3x3     matrix     = projMatrix.projectBox(ROUNDEDBOX, HYPRUTILS_TRANSFORM_NORMAL, 0);
++    Mat3x3     glMatrix   = projection.copy().multiply(matrix);
++
++    glUseProgram(prog);
++    glUniformMatrix3fv(glGetUniformLocation(prog, "proj"), 1, GL_TRUE, glMatrix.getMatrix().data());
++    glUniform2f(glGetUniformLocation(prog, "boxOrigin"), ROUNDEDBOX.x, ROUNDEDBOX.y);
++    glUniform2f(glGetUniformLocation(prog, "boxSize"), ROUNDEDBOX.width, ROUNDEDBOX.height);
++    glUniform1f(glGetUniformLocation(prog, "alpha"), alpha);
++    glUniform1f(glGetUniformLocation(prog, "time"), state.time);
++    glUniform1f(glGetUniformLocation(prog, "phase"), state.phase);
++    glUniform1f(glGetUniformLocation(prog, "typed"), state.typed);
++    glUniform1i(glGetUniformLocation(prog, "auth"), state.auth);
++    glUniform1f(glGetUniformLocation(prog, "authTime"), state.authTime);
++    if (state.backdrop) {
++        glActiveTexture(GL_TEXTURE0);
++        glBindTexture(GL_TEXTURE_2D, state.backdrop);
++        glUniform1i(glGetUniformLocation(prog, "backdrop"), 0);
++        glUniform2f(glGetUniformLocation(prog, "copyOrigin"), state.copyBox.x, state.copyBox.y);
++        glUniform2f(glGetUniformLocation(prog, "copySize"), state.copyBox.width, state.copyBox.height);
++    }
++    glUniform4f(glGetUniformLocation(prog, "color"), col.r, col.g, col.b, col.a);
++    glUniform4f(glGetUniformLocation(prog, "color2"), state.color2.r, state.color2.g, state.color2.b, state.color2.a);
++    glUniform4f(glGetUniformLocation(prog, "color3"), state.color3.r, state.color3.g, state.color3.b, state.color3.a);
++    if (!args.empty())
++        glUniform1fv(glGetUniformLocation(prog, "args"), std::min<size_t>(args.size(), 16), args.data());
++    if (!bars.empty())
++        glUniform1fv(glGetUniformLocation(prog, "bars"), std::min<size_t>(bars.size(), 64), bars.data());
++    glUniform1i(glGetUniformLocation(prog, "barCount"), std::min<size_t>(bars.size(), 64));
++
++    const GLint POS = glGetAttribLocation(prog, "pos");
++    glVertexAttribPointer(POS, 2, GL_FLOAT, GL_FALSE, 0, fullVerts);
++    glEnableVertexAttribArray(POS);
++    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++    glDisableVertexAttribArray(POS);
++}
++
++// Into the background's frame buffer, the way renderToFB draws a picture
++// (untransformed), so the result is used exactly like a converted still.
++void CRenderer::renderNV12(const CBox& box, GLuint texY, GLuint texUV) {
++    const auto ROUNDEDBOX = box.copy().round();
++    Mat3x3     matrix     = projMatrix.projectBox(ROUNDEDBOX, HYPRUTILS_TRANSFORM_NORMAL, 0);
++    Mat3x3     glMatrix   = projection.copy().multiply(matrix);
++
++    glActiveTexture(GL_TEXTURE1);
++    glBindTexture(GL_TEXTURE_2D, texUV);
++    glActiveTexture(GL_TEXTURE0);
++    glBindTexture(GL_TEXTURE_2D, texY);
++
++    glUseProgram(nv12Shader.program);
++    glUniformMatrix3fv(nv12Shader.proj, 1, GL_TRUE, glMatrix.getMatrix().data());
++    glUniform1i(nv12Shader.tex, 0);
++    glUniform1i(nv12Shader.tex2, 1);
++
++    glVertexAttribPointer(nv12Shader.posAttrib, 2, GL_FLOAT, GL_FALSE, 0, fullVerts);
++    glVertexAttribPointer(nv12Shader.texAttrib, 2, GL_FLOAT, GL_FALSE, 0, fullVerts);
++    glEnableVertexAttribArray(nv12Shader.posAttrib);
++    glEnableVertexAttribArray(nv12Shader.texAttrib);
++    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++    glDisableVertexAttribArray(nv12Shader.posAttrib);
++    glDisableVertexAttribArray(nv12Shader.texAttrib);
++
++    glActiveTexture(GL_TEXTURE1);
++    glBindTexture(GL_TEXTURE_2D, 0);
++    glActiveTexture(GL_TEXTURE0);
++    glBindTexture(GL_TEXTURE_2D, 0);
++}
++
++void CRenderer::renderGlass(const CBox& box, GLuint tex, const CBox& copyBox, int rounding, float blurLod, float bend, float chroma, const CHyprColor& tint, float alpha) {
++    const auto ROUNDEDBOX = box.copy().round();
++    Mat3x3     matrix     = projMatrix.projectBox(ROUNDEDBOX, HYPRUTILS_TRANSFORM_NORMAL, 0);
++    Mat3x3     glMatrix   = projection.copy().multiply(matrix);
++
++    glActiveTexture(GL_TEXTURE0);
++    glBindTexture(GL_TEXTURE_2D, tex);
++
++    glUseProgram(glassShader.program);
++    glUniformMatrix3fv(glassShader.proj, 1, GL_TRUE, glMatrix.getMatrix().data());
++    glUniform1i(glassShader.tex, 0);
++    glUniform2f(glassShader.topLeft, ROUNDEDBOX.x, ROUNDEDBOX.y);
++    glUniform2f(glassShader.fullSize, ROUNDEDBOX.width, ROUNDEDBOX.height);
++    glUniform1f(glassShader.radius, rounding);
++    glUniform4f(glassShader.tint, tint.r * tint.a, tint.g * tint.a, tint.b * tint.a, tint.a);
++    glUniform1f(glassShader.alpha, alpha);
++    glUniform2f(glassCopyOrigin, copyBox.x, copyBox.y);
++    glUniform2f(glassCopySize, copyBox.width, copyBox.height);
++    glUniform1f(glassBlurLod, blurLod);
++    glUniform1f(glassBend, bend);
++    glUniform1f(glassChroma, chroma);
++    // wraps on a whole number of the arc's turns
++    glUniform1f(glassTime, std::fmod(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), 1000.0));
++
++    glVertexAttribPointer(glassShader.posAttrib, 2, GL_FLOAT, GL_FALSE, 0, fullVerts);
++    glEnableVertexAttribArray(glassShader.posAttrib);
++    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++    glDisableVertexAttribArray(glassShader.posAttrib);
++
++    glBindTexture(GL_TEXTURE_2D, 0);
++}
++
+ void CRenderer::renderBorder(const CBox& box, const CGradientValueData& gradient, int thickness, int rounding, float alpha) {
+     const auto ROUNDEDBOX = box.copy().round();
+     Mat3x3     matrix     = projMatrix.projectBox(ROUNDEDBOX, HYPRUTILS_TRANSFORM_NORMAL, box.rot);
+@@ -393,7 +558,7 @@ std::vector<ASP<IWidget>>& CRenderer::getOrCreateWidgetsFor(const CSessionLockSu
+     if (!widgets.contains(surf.m_outputID)) {
+         auto CWIDGETS = g_pConfigManager->getWidgetConfigs();
+ 
+-        std::ranges::sort(CWIDGETS, [](CConfigManager::SWidgetConfig& a, CConfigManager::SWidgetConfig& b) {
++        std::ranges::stable_sort(CWIDGETS, [](const CConfigManager::SWidgetConfig& a, const CConfigManager::SWidgetConfig& b) {
+             return std::any_cast<Hyprlang::INT>(a.values.at("zindex")) < std::any_cast<Hyprlang::INT>(b.values.at("zindex"));
+         });
+ 
+diff --git a/src/renderer/Renderer.hpp b/src/renderer/Renderer.hpp
+index df1ba59..830261c 100644
+--- a/src/renderer/Renderer.hpp
++++ b/src/renderer/Renderer.hpp
+@@ -1,4 +1,6 @@
+ #pragma once
++#include <vector>
++#include <string>
+ 
+ #include <chrono>
+ #include <optional>
+@@ -13,6 +15,15 @@
+ 
+ typedef std::unordered_map<OUTPUTID, std::vector<ASP<IWidget>>> widgetMap_t;
+ 
++// what a `shader` shape is told besides its args and the audio
++struct SCustomShaderState {
++    float  time = 0, phase = 0, typed = 0, authTime = 0;
++    int    auth     = 0;
++    CHyprColor color2, color3;
++    GLuint backdrop = 0;
++    CBox   copyBox;
++};
++
+ class CRenderer {
+   public:
+     CRenderer();
+@@ -32,6 +43,12 @@ class CRenderer {
+ 
+     void            renderRect(const CBox& box, const CHyprColor& col, int rounding = 0);
+     void            renderBorder(const CBox& box, const CGradientValueData& gradient, int thickness, int rounding = 0, float alpha = 1.0);
++    // 0 if it does not compile: a typo in a user's shader must not take the lock down
++    GLuint          createCustomProgram(const std::string& body);
++    void            renderCustom(const CBox& box, GLuint prog, const CHyprColor& col, const SCustomShaderState& state, const std::vector<float>& args, const std::vector<float>& bars,
++                                 float alpha);
++    void            renderNV12(const CBox& box, GLuint texY, GLuint texUV);
++    void            renderGlass(const CBox& box, GLuint tex, const CBox& copyBox, int rounding, float blurLod, float bend, float chroma, const CHyprColor& tint, float alpha);
+     void            renderTexture(const CBox& box, const CTexture& tex, float a = 1.0, int rounding = 0, std::optional<eTransform> tr = {});
+     void renderTextureMix(const CBox& box, const CTexture& tex, const CTexture& tex2, float a = 1.0, float mixFactor = 0.0, int rounding = 0, std::optional<eTransform> tr = {});
+     void blurFB(const CFramebuffer& outfb, SBlurParams params);
+@@ -60,6 +77,9 @@ class CRenderer {
+     CShader            blurPrepareShader;
+     CShader            blurFinishShader;
+     CShader            borderShader;
++    CShader            glassShader;
++    CShader            nv12Shader;
++    GLint              glassCopyOrigin = -1, glassCopySize = -1, glassBlurLod = -1, glassBend = -1, glassChroma, glassTime = -1;
+ 
+     Mat3x3             projMatrix = Mat3x3::identity();
+     Mat3x3             projection;
+diff --git a/src/renderer/Shaders.hpp b/src/renderer/Shaders.hpp
+index 08b1356..36736b4 100644
+--- a/src/renderer/Shaders.hpp
++++ b/src/renderer/Shaders.hpp
+@@ -593,4 +593,174 @@ void main() {
+ 
+     gl_FragColor = pixColor;
+ }
+-)#";
+\ No newline at end of file
++)#";
++// Liquid glass (shape { glass = true }): the widget's box is copied out of the
++// frame drawn so far (with mipmaps, for a cheap wide blur), then drawn back
++// bent inward near the rim, split into R/G/B at the edge, tinted with the
++// shape's colour and lit with a thin specular rim. Everything is in window
++// pixels (gl_FragCoord), so no texture coordinates have to be passed in.
++// The liquid glass of the terminals: HyprGlass's "pomme" look with our
++// chroma_warp patch, ported. There the distances suit a window ~1100 px tall;
++// here they all scale from `bend` (px the backdrop is pulled in at the edge).
++inline const std::string GLASSFRAGSRC = R"#(
++precision highp float;
++uniform sampler2D tex;
++uniform vec2  topLeft;     // box origin, window px (bottom-left)
++uniform vec2  fullSize;
++uniform float radius;
++uniform vec2  copyOrigin;  // where the copied region starts, window px
++uniform vec2  copySize;
++uniform float blurLod;
++uniform float bend;
++uniform float chroma;      // chroma_warp, 0..1
++uniform float time;
++uniform vec4  tint;        // premultiplied
++uniform float alpha;
++
++vec3 blurAt(vec2 px) {
++    vec2  uv = clamp((px - copyOrigin) / copySize, 0.5 / copySize, 1.0 - 0.5 / copySize);
++    vec2  s  = vec2(exp2(blurLod) * 0.75) / copySize;
++    vec3  c  = texture2D(tex, uv, blurLod).rgb * 0.25;
++    c += (texture2D(tex, uv + vec2(s.x, 0.0), blurLod).rgb + texture2D(tex, uv - vec2(s.x, 0.0), blurLod).rgb
++        + texture2D(tex, uv + vec2(0.0, s.y), blurLod).rgb + texture2D(tex, uv - vec2(0.0, s.y), blurLod).rgb) * 0.125;
++    c += (texture2D(tex, uv + s, blurLod).rgb + texture2D(tex, uv - s, blurLod).rgb
++        + texture2D(tex, uv + vec2(s.x, -s.y), blurLod).rgb + texture2D(tex, uv + vec2(-s.x, s.y), blurLod).rgb) * 0.0625;
++    return c;
++}
++
++// depth inside the box whose contours get rounder going in: no corner seams
++float bevelDepth(vec2 p, vec2 H, float r) {
++    float h = min(H.x, H.y);
++    vec2  a = abs(p) - H + r;
++    float d = min(r - a.x, r - a.y);
++    float B = 4.0 * (a.x + a.y) - 2.0 * r;
++    float disc = B * B - 28.0 * (dot(a, a) - r * r);
++    if (disc >= 0.0) {
++        float dc = (-B + sqrt(disc)) / 14.0;
++        if (a.x + 2.0 * dc >= 0.0 && a.y + 2.0 * dc >= 0.0)
++            d = dc;
++    }
++    vec2 s = abs(p) - H + h;
++    return max(max(d, h - length(max(s, 0.0)) - min(max(s.x, s.y), 0.0)), 0.0);
++}
++
++void main() {
++    vec2  H = fullSize * 0.5;
++    vec2  p = gl_FragCoord.xy - (topLeft + H);   // from the centre, y up
++    float r = min(radius, min(H.x, H.y));
++    vec2  q = abs(p) - H + r;
++    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;   // < 0 inside
++    float cover = clamp(0.5 - d, 0.0, 1.0);
++    if (cover <= 0.0)
++        discard;
++
++    vec2  sgn   = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
++    vec2  n     = (q.x > 0.0 && q.y > 0.0) ? normalize(q) * sgn : (q.x > q.y ? vec2(sgn.x, 0.0) : vec2(0.0, sgn.y));
++    float depth = bevelDepth(p, H, r);
++    float near  = exp(-depth / max(bend * 0.26, 1.0));   // 1 at the edge
++
++    // pulled in along each edge's own direction, blending round the corners
++    vec2  g    = sgn * pow(abs(p) / H, vec2(7.0)) / H;
++    float gl   = length(g);
++    vec2  base = (gl > 0.0 ? -g / gl : vec2(0.0)) * near * bend;
++    // and a slower pull over the whole card, so the bend has no visible end
++    base -= p / max(length(p), 0.1) * bend * 0.35 * pow(1.0 - clamp(depth / min(H.x, H.y), 0.0, 1.0), 1.5);
++    vec2  oR = base, oG = base, oB = base;
++
++    // chroma warp: a harder bend, dispersed under an arc that circles the card
++    float sweep = 0.0;
++    if (chroma > 0.001) {
++        float arc = 0.5 + 0.5 * cos(atan(-p.y, p.x) - 6.2831853 * 0.15 * time);
++        sweep     = mix(0.2, 1.0, arc * arc * arc);
++        float band  = exp(-depth / max(bend * 0.28, 1.0)) * chroma;
++        float pane  = pow(1.0 - clamp(depth / min(H.x, H.y), 0.0, 1.0), 1.5) * chroma;
++        vec2  in1   = -p / max(length(p), 0.1);
++        vec2  more  = in1 * bend * (band * 0.40 + pane * 0.48);
++        float split = band * sweep * bend * 0.13;
++        oR += more + in1 * split;
++        oG += more + in1 * split * 0.45;
++        oB += more + in1 * split * 0.12;
++    }
++
++    vec2 at  = gl_FragCoord.xy;
++    vec3 col = blurAt(at + oG);
++    if (chroma > 0.001 && near > 0.01) {
++        col.r = blurAt(at + oR).r;
++        col.b = blurAt(at + oB).b;
++    }
++
++    col = mix(vec3(0.5), col * 1.1, 0.9);
++    col = col * (1.0 - tint.a) + tint.rgb;
++
++    // lit line hugging the edge, brightest at the top left, half in the backdrop's hue
++    float ring  = (1.0 - smoothstep(-1.0, 0.0, d)) * smoothstep(-4.0, -1.0, d);
++    float face  = clamp(dot(n, vec2(-0.7071, 0.7071)) * 0.5 + 0.5, 0.0, 1.0);
++    float maxC  = max(max(col.r, col.g), col.b);
++    vec3  light = mix(vec3(1.0), maxC > 0.001 ? col / maxC : vec3(1.0), 0.5);
++    col = mix(col, light, ring * face * 0.5);
++
++    float up = clamp(p.y / fullSize.y + 0.5, 0.0, 1.0);
++    col += vec3(near * near * (0.015 + 0.032 * up * up));
++    if (chroma > 0.001) {
++        vec3 k = (vec3(depth) - vec3(1.5, 4.0, 6.5)) / vec3(1.6, 2.0, 2.4);
++        col += exp(-k * k) * vec3(1.0, 0.45, 0.12) * (chroma * sweep * 0.85);
++    }
++    col *= 1.0 - 0.06 * (1.0 - up) * (1.0 - up) * near * near;
++
++    gl_FragColor = vec4(clamp(col, 0.0, 1.0) * cover * alpha, cover * alpha);
++})#";
++
++// Video frames arrive as NV12 (what the decoder makes anyway: converting to
++// RGB on the CPU cost more than the decode). BT.709, limited range.
++inline const std::string NV12FRAGSRC = R"#(
++precision highp float;
++varying vec2 v_texcoord;
++uniform sampler2D tex;   // Y
++uniform sampler2D tex2;  // interleaved UV, half size
++
++void main() {
++    float y  = (texture2D(tex, v_texcoord).r - 0.0627451) * 1.1643836;
++    vec2  uv = (texture2D(tex2, v_texcoord).rg - 0.5019608) * 1.1383929;
++    vec3  c  = vec3(y + 1.5748 * uv.y, y - 0.1873 * uv.x - 0.4681 * uv.y, y + 1.8556 * uv.x);
++    gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
++})#";
++
++// `shader` shapes: a file defining vec4 draw(vec2 p, vec2 size), p in px from
++// the top left, returning premultiplied colour. This goes in front of it.
++inline const std::string CUSTOMVERTSRC = R"#(#version 300 es
++uniform mat3 proj;
++in vec2 pos;
++void main() {
++    gl_Position = vec4(proj * vec3(pos, 1.0), 1.0);
++})#";
++inline const std::string CUSTOMFRAGHEAD = R"#(#version 300 es
++precision highp float;
++uniform vec2  boxOrigin;
++uniform vec2  boxSize;
++uniform float alpha;
++uniform float time;      // seconds since the lock appeared
++uniform vec4  color;     // shader_color
++uniform vec4  color2;    // shader_color2
++uniform vec4  color3;    // shader_color3
++uniform float args[16];  // shader_args
++uniform float bars[64];  // audio, 0..1
++uniform int   barCount;
++uniform float phase;     // args[0] added up over time: motion whose speed varies
++uniform float typed;     // characters in the password field, eased
++uniform int   auth;      // 0 waiting, 1 checking, 2 wrong password, 3 unlocked
++uniform float authTime;  // seconds since that last changed
++uniform sampler2D backdrop; // shader_backdrop: the picture behind the shape
++uniform vec2  copyOrigin;
++uniform vec2  copySize;
++out vec4 outColor;
++// what is behind the point p (px from the shape's top left)
++vec3 behind(vec2 p) {
++    return texture(backdrop, (boxOrigin + vec2(p.x, boxSize.y - p.y) - copyOrigin) / copySize).rgb;
++}
++#line 1
++)#";
++inline const std::string CUSTOMFRAGTAIL = R"#(
++void main() {
++    vec2 p = gl_FragCoord.xy - boxOrigin;
++    outColor = draw(vec2(p.x, boxSize.y - p.y), boxSize) * alpha;
++})#";
+diff --git a/src/renderer/widgets/Background.cpp b/src/renderer/widgets/Background.cpp
+index 3b921e7..8b4e118 100644
+--- a/src/renderer/widgets/Background.cpp
++++ b/src/renderer/widgets/Background.cpp
+@@ -11,11 +11,20 @@
+ #include <hyprlang.hpp>
+ #include <filesystem>
+ #include <GLES3/gl32.h>
++#include <algorithm>
++#include <ranges>
++#include <cerrno>
++#include <csignal>
++#include <fcntl.h>
++#include <sys/prctl.h>
++#include <sys/wait.h>
++#include <unistd.h>
+ 
+ CBackground::CBackground() {
+     blurredFB        = makeUnique<CFramebuffer>();
+     pendingBlurredFB = makeUnique<CFramebuffer>();
+     transformedScFB  = makeUnique<CFramebuffer>();
++    videoFB          = makeUnique<CFramebuffer>();
+ }
+ 
+ CBackground::~CBackground() {
+@@ -55,6 +64,8 @@ void CBackground::configure(const std::unordered_map<std::string, std::any>& pro
+         path              = std::any_cast<Hyprlang::STRING>(props.at("path"));
+         reloadCommand     = std::any_cast<Hyprlang::STRING>(props.at("reload_cmd"));
+         reloadTime        = std::any_cast<Hyprlang::INT>(props.at("reload_time"));
++        videoPath         = std::any_cast<Hyprlang::STRING>(props.at("video"));
++        videoFps          = std::clamp<int>(std::any_cast<Hyprlang::INT>(props.at("video_fps")), 1, 120);
+ 
+     } catch (const std::bad_any_cast& e) {
+         RASSERT(false, "Failed to construct CBackground: {}", e.what()); //
+@@ -97,9 +108,13 @@ void CBackground::configure(const std::unordered_map<std::string, std::any>& pro
+ 
+         plantReloadTimer(); // No reloads if reloadCommand is empty
+     }
++    if (!videoPath.empty() && !isScreenshot)
++        startVideo();
+ }
+ 
+ void CBackground::reset() {
++    stopVideo();
++
+     if (reloadTimer) {
+         reloadTimer->cancel();
+         reloadTimer.reset();
+@@ -145,6 +160,10 @@ void CBackground::updateScAsset() {
+ }
+ 
+ const CTexture& CBackground::getPrimaryAssetTex() const {
++    // a decoded video frame replaces the still (`path`) once the first one is in
++    if (videoReady)
++        return (blurPasses > 0 && blurredFB->isAllocated()) ? blurredFB->m_cTex : videoNV12 ? videoFB->m_cTex : videoTex;
++
+     // This case is only for background:path=screenshot with blurPasses=0
+     if (isScreenshot && blurPasses == 0 && transformedScFB->isAllocated())
+         return transformedScFB->m_cTex;
+@@ -225,6 +244,7 @@ void CBackground::renderToFB(const CTexture& tex, CFramebuffer& fb, int passes,
+ }
+ 
+ bool CBackground::draw(const SRenderData& data) {
++    uploadVideoFrame();
+     updatePrimaryAsset();
+     updatePendingAsset();
+     updateScAsset();
+@@ -344,3 +364,232 @@ void CBackground::onReloadTimerUpdate() {
+     AWP<IWidget> widget(m_self);
+     g_asyncResourceManager->requestImage(path, m_imageRevision, widget);
+ }
++
++// ---- video / GIF background -------------------------------------------------
++// ffmpeg decodes `video` (looping) straight to viewport-sized RGBA frames,
++// scaled to cover and centred like the still. A reader thread keeps the newest
++// one and paces itself to video_fps (ffmpeg simply blocks on the full pipe in
++// between), and each frame asks the main loop to redraw this output. `path`
++// stays the still shown until the first frame arrives, or for good if ffmpeg
++// can't play the file.
++
++static std::string findInPath(const std::string& name) {
++    const char* PATH = getenv("PATH");
++    std::string dirs = PATH ? PATH : "/usr/local/bin:/usr/bin";
++    size_t      start = 0;
++    while (start <= dirs.size()) {
++        const size_t END  = std::min(dirs.find(':', start), dirs.size());
++        const auto   FULL = dirs.substr(start, END - start) + "/" + name;
++        if (access(FULL.c_str(), X_OK) == 0)
++            return FULL;
++        start = END + 1;
++    }
++    return "";
++}
++
++void CBackground::startVideo() {
++    std::string file;
++    try {
++        file = std::filesystem::canonical(absolutePath(videoPath, "")).string();
++    } catch (std::exception& e) {
++        Log::logger->log(Log::INFO, "background video {} not available: {}", videoPath, e.what());
++        return;
++    }
++
++    const auto FFMPEG = findInPath("ffmpeg");
++    if (FFMPEG.empty()) {
++        Log::logger->log(Log::ERR, "background video: ffmpeg not found");
++        return;
++    }
++
++    const int W = (int)viewport.x & ~1, H = (int)viewport.y & ~1; // NV12 wants even sizes
++    if (W < 1 || H < 1)
++        return;
++
++    // Never faster than the file itself: a 10 fps GIF stays 10 fps (scaling
++    // and uploading duplicated frames is most of the cost).
++    int       fps   = videoFps;
++    std::string quoted = file;
++    for (size_t at = 0; (at = quoted.find('\'', at)) != std::string::npos; at += 4)
++        quoted.replace(at, 1, "'\\''");
++    const auto RATES = spawnSync("ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate,r_frame_rate -of csv=p=0 '" + quoted + "' 2>/dev/null");
++    for (const auto& field : std::views::split(RATES, ',')) {
++        std::string r(field.begin(), field.end());
++        const auto  SLASH = r.find('/');
++        try {
++            const double NUM = std::stod(r.substr(0, SLASH)), DEN = SLASH == std::string::npos ? 1.0 : std::stod(r.substr(SLASH + 1));
++            if (NUM > 0 && DEN > 0) {
++                fps = std::clamp((int)std::lround(NUM / DEN), 1, videoFps); // avg_frame_rate comes first
++                break;
++            }
++        } catch (...) {}
++    }
++
++    std::string lower = file;
++    std::ranges::transform(lower, lower.begin(), ::tolower);
++    // GIFs: RGBA, scaled nearest so pixel art stays crisp. Videos: NV12 with the
++    // fast scaler, converted on the GPU (as the desktop's wallpaper daemon does).
++    videoNV12               = !lower.ends_with(".gif");
++    const std::string FLAGS = videoNV12 ? "fast_bilinear" : "neighbor";
++    const std::string PIX   = videoNV12 ? "nv12" : "rgba";
++    const std::string VF    = std::format("fps={},scale={}:{}:force_original_aspect_ratio=increase:flags={},crop={}:{},format={}", fps, W, H, FLAGS, W, H, PIX);
++
++    std::vector<std::string> args = {FFMPEG, "-v", "error", "-nostdin", "-stream_loop", "-1", "-i", file, "-an", "-sn", "-vf", VF, "-f", "rawvideo", "-pix_fmt", PIX, "-"};
++    std::vector<char*>       argv;
++    for (auto& a : args)
++        argv.push_back(a.data());
++    argv.push_back(nullptr);
++
++    int fds[2];
++    if (pipe2(fds, O_CLOEXEC) != 0)
++        return;
++
++    const pid_t PID = fork();
++    if (PID < 0) {
++        close(fds[0]);
++        close(fds[1]);
++        return;
++    }
++    if (PID == 0) {
++        prctl(PR_SET_PDEATHSIG, SIGKILL); // never outlive the lock screen
++        dup2(fds[1], STDOUT_FILENO);
++        const int NUL = open("/dev/null", O_RDONLY);
++        if (NUL >= 0)
++            dup2(NUL, STDIN_FILENO);
++        execv(argv[0], argv.data());
++        _exit(127);
++    }
++
++    close(fds[1]);
++    videoPid  = PID;
++    videoFd   = fds[0];
++    videoSize = {W, H};
++    videoStop = false;
++    Log::logger->log(Log::INFO, "background video: playing {} at {}x{}@{}", file, W, H, fps);
++    videoThread = std::thread([this, fd = videoFd, W, H, fps, nv12 = videoNV12]() { videoLoop(fd, W, H, fps, nv12); });
++}
++
++void CBackground::videoLoop(int fd, int w, int h, int fps, bool nv12) {
++    const size_t         FRAMESIZE = nv12 ? (size_t)w * h * 3 / 2 : (size_t)w * h * 4;
++    const auto           PERIOD    = std::chrono::microseconds(1000000 / fps);
++    std::vector<uint8_t> buf(FRAMESIZE);
++    auto                 next = std::chrono::steady_clock::now();
++
++    while (!videoStop) {
++        size_t got = 0;
++        while (got < FRAMESIZE) {
++            const ssize_t N = read(fd, buf.data() + got, FRAMESIZE - got);
++            if (N < 0 && errno == EINTR)
++                continue;
++            if (N <= 0)
++                return; // ffmpeg ended or was stopped
++            got += N;
++        }
++
++        {
++            std::lock_guard<std::mutex> lg(videoMutex);
++            videoFrame.swap(buf);
++            videoFresh = true;
++        }
++        buf.resize(FRAMESIZE);
++
++        g_pHyprlock->addTimer(std::chrono::milliseconds(0), [PORT = outputPort](auto, auto) { g_pHyprlock->renderOutput(PORT); }, nullptr);
++
++        next += PERIOD;
++        const auto NOW = std::chrono::steady_clock::now();
++        if (next < NOW - PERIOD * 4)
++            next = NOW; // fell far behind (suspend?): don't burst to catch up
++        while (!videoStop && std::chrono::steady_clock::now() < next)
++            std::this_thread::sleep_for(std::min<std::chrono::steady_clock::duration>(next - std::chrono::steady_clock::now(), std::chrono::milliseconds(10)));
++    }
++}
++
++void CBackground::stopVideo() {
++    videoStop = true;
++    if (videoPid > 0) {
++        kill(videoPid, SIGKILL);
++        waitpid(videoPid, nullptr, 0);
++        videoPid = -1;
++    }
++    if (videoThread.joinable())
++        videoThread.join();
++    if (videoFd >= 0) {
++        close(videoFd);
++        videoFd = -1;
++    }
++    if (videoTex.m_bAllocated)
++        videoTex.destroyTexture();
++    if (videoPlanes[0]) {
++        glDeleteTextures(2, videoPlanes);
++        videoPlanes[0] = videoPlanes[1] = 0;
++    }
++    videoFB->destroyBuffer();
++    videoReady = false;
++    videoFresh = false;
++}
++
++bool CBackground::uploadVideoFrame() {
++    if (videoPid <= 0)
++        return false;
++
++    std::lock_guard<std::mutex> lg(videoMutex);
++    if (!videoFresh)
++        return false;
++    videoFresh = false;
++
++    if (videoNV12) {
++        const int W = videoSize.x, H = videoSize.y;
++        const bool FIRST = !videoPlanes[0];
++        if (FIRST)
++            glGenTextures(2, videoPlanes);
++        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
++        for (int i = 0; i < 2; i++) {
++            glBindTexture(GL_TEXTURE_2D, videoPlanes[i]);
++            const int PW = i ? W / 2 : W, PH = i ? H / 2 : H;
++            const auto* DATA = videoFrame.data() + (i ? (size_t)W * H : 0);
++            if (FIRST) {
++                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++                glTexImage2D(GL_TEXTURE_2D, 0, i ? GL_RG8 : GL_R8, PW, PH, 0, i ? GL_RG : GL_RED, GL_UNSIGNED_BYTE, DATA);
++            } else
++                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, PW, PH, i ? GL_RG : GL_RED, GL_UNSIGNED_BYTE, DATA);
++        }
++        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
++        glBindTexture(GL_TEXTURE_2D, 0);
++
++        GLint fb = 0;
++        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fb);
++        if (!videoFB->isAllocated())
++            videoFB->alloc(viewport.x, viewport.y);
++        videoFB->bind();
++        g_pRenderer->renderNV12(CBox{0, 0, viewport.x, viewport.y}, videoPlanes[0], videoPlanes[1]);
++        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fb);
++        glViewport(0, 0, viewport.x, viewport.y);
++    } else if (!videoTex.m_bAllocated) {
++        videoTex.allocate();
++        glBindTexture(GL_TEXTURE_2D, videoTex.m_iTexID);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, videoSize.x, videoSize.y, 0, GL_RGBA, GL_UNSIGNED_BYTE, videoFrame.data());
++        videoTex.m_vSize = videoSize;
++        videoTex.m_iType = TEXTURE_RGBA;
++    } else {
++        glBindTexture(GL_TEXTURE_2D, videoTex.m_iTexID);
++        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, videoSize.x, videoSize.y, GL_RGBA, GL_UNSIGNED_BYTE, videoFrame.data());
++    }
++    glBindTexture(GL_TEXTURE_2D, 0);
++    videoReady = true;
++
++    if (blurPasses > 0) {
++        GLint fb = 0;
++        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fb);
++        renderToFB(videoNV12 ? videoFB->m_cTex : videoTex, *blurredFB, blurPasses);
++        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fb);
++        glViewport(0, 0, viewport.x, viewport.y);
++    }
++    return true;
++}
+diff --git a/src/renderer/widgets/Background.hpp b/src/renderer/widgets/Background.hpp
+index d3516c5..e617eea 100644
+--- a/src/renderer/widgets/Background.hpp
++++ b/src/renderer/widgets/Background.hpp
+@@ -11,6 +11,11 @@
+ #include <unordered_map>
+ #include <any>
+ #include <filesystem>
++#include <atomic>
++#include <mutex>
++#include <thread>
++#include <vector>
++#include <sys/types.h>
+ 
+ struct SPreloadedAsset;
+ class COutput;
+@@ -43,6 +48,12 @@ class CBackground : public IWidget {
+     void            plantReloadTimer();
+     void            startCrossFade();
+ 
++    // video / GIF background (background { video = ... })
++    void            startVideo();
++    void            stopVideo();
++    void            videoLoop(int fd, int w, int h, int fps, bool nv12);
++    bool            uploadVideoFrame();
++
+   private:
+     AWP<CBackground> m_self;
+ 
+@@ -82,4 +93,20 @@ class CBackground : public IWidget {
+     ASP<CTimer>                     reloadTimer;
+     std::filesystem::file_time_type modificationTime;
+     size_t                          m_imageRevision = 0;
++
++    std::string                     videoPath;
++    int                             videoFps = 30;
++    std::thread                     videoThread;
++    std::atomic<bool>               videoStop{false};
++    pid_t                           videoPid = -1;
++    int                             videoFd  = -1;
++    std::mutex                      videoMutex;
++    std::vector<uint8_t>            videoFrame; // newest decoded frame, viewport-sized RGBA
++    bool                            videoFresh = false;
++    Vector2D                        videoSize;
++    CTexture                        videoTex;   // RGBA frames (GIFs)
++    bool                            videoNV12  = false; // videos: Y + UV planes, converted into videoFB
++    GLuint                          videoPlanes[2] = {0, 0};
++    UP<CFramebuffer>                videoFB;
++    bool                            videoReady = false;
+ };
+diff --git a/src/renderer/widgets/Shape.cpp b/src/renderer/widgets/Shape.cpp
+index c1fa8b1..086dfe3 100644
+--- a/src/renderer/widgets/Shape.cpp
++++ b/src/renderer/widgets/Shape.cpp
+@@ -2,17 +2,43 @@
+ #include "../Renderer.hpp"
+ #include "../../config/ConfigDataValues.hpp"
+ #include "../../core/hyprlock.hpp"
++#include "../../auth/Auth.hpp"
+ #include "../../helpers/MiscFunctions.hpp"
++#include <algorithm>
++#include <cerrno>
+ #include <cmath>
++#include <csignal>
++#include <fcntl.h>
++#include <fstream>
++#include <sstream>
++#include <sys/prctl.h>
++#include <sys/wait.h>
++#include <unistd.h>
++#include <unordered_set>
+ #include <hyprlang.hpp>
+ #include <sys/types.h>
+ 
++static std::string findInPath(const std::string& name) {
++    const char* PATH = getenv("PATH");
++    std::string dirs = PATH ? PATH : "/usr/local/bin:/usr/bin";
++    size_t      start = 0;
++    while (start <= dirs.size()) {
++        const size_t END  = std::min(dirs.find(':', start), dirs.size());
++        const auto   FULL = dirs.substr(start, END - start) + "/" + name;
++        if (access(FULL.c_str(), X_OK) == 0)
++            return FULL;
++        start = END + 1;
++    }
++    return "";
++}
++
+ void CShape::registerSelf(const ASP<CShape>& self) {
+     m_self = self;
+ }
+ 
+ void CShape::configure(const std::unordered_map<std::string, std::any>& props, const SP<COutput>& pOutput) {
+-    viewport = pOutput->getViewport();
++    viewport   = pOutput->getViewport();
++    outputPort = pOutput->stringPort;
+ 
+     shadow.configure(m_self, props, viewport);
+ 
+@@ -28,6 +54,22 @@ void CShape::configure(const std::unordered_map<std::string, std::any>& props, c
+         angle          = std::any_cast<Hyprlang::FLOAT>(props.at("rotate"));
+         xray           = std::any_cast<Hyprlang::INT>(props.at("xray"));
+         onclickCommand = std::any_cast<Hyprlang::STRING>(props.at("onclick"));
++        shaderPath     = std::any_cast<Hyprlang::STRING>(props.at("shader"));
++        shaderColor    = std::any_cast<Hyprlang::INT>(props.at("shader_color"));
++        shaderColor2   = std::any_cast<Hyprlang::INT>(props.at("shader_color2"));
++        shaderColor3   = std::any_cast<Hyprlang::INT>(props.at("shader_color3"));
++        shaderFps      = std::any_cast<Hyprlang::INT>(props.at("shader_fps"));
++        audioBars      = std::clamp((int)std::any_cast<Hyprlang::INT>(props.at("audio_bars")), 0, 64);
++        audioConf      = std::any_cast<Hyprlang::STRING>(props.at("audio_conf"));
++        std::istringstream args(std::any_cast<Hyprlang::STRING>(props.at("shader_args")));
++        for (float v; shaderArgs.size() < 16 && args >> v;)
++            shaderArgs.push_back(v);
++        shaderData     = std::any_cast<Hyprlang::STRING>(props.at("shader_data"));
++        shaderBackdrop = std::any_cast<Hyprlang::INT>(props.at("shader_backdrop"));
++        glass          = std::any_cast<Hyprlang::INT>(props.at("glass"));
++        glassBlur      = std::any_cast<Hyprlang::FLOAT>(props.at("glass_blur"));
++        glassBend      = std::any_cast<Hyprlang::FLOAT>(props.at("glass_bend"));
++        glassChroma    = std::any_cast<Hyprlang::FLOAT>(props.at("glass_chroma"));
+     } catch (const std::bad_any_cast& e) {
+         RASSERT(false, "Failed to construct CShape: {}", e.what()); //
+     } catch (const std::out_of_range& e) {
+@@ -49,6 +91,9 @@ void CShape::configure(const std::unordered_map<std::string, std::any>& props, c
+         shapeBox  = {OFFSET + VBORDER, size};
+         borderBox = {OFFSET, REALSIZE};
+     }
++
++    if (!shaderPath.empty() && audioBars > 0 && audioPid < 0)
++        startAudio();
+ }
+ 
+ bool CShape::draw(const SRenderData& data) {
+@@ -62,6 +107,13 @@ bool CShape::draw(const SRenderData& data) {
+ 
+     const auto MINHALFBORDER = std::min(borderBox.w, borderBox.h) / 2.0;
+ 
++    if (glass && !xray)
++        return drawGlass(data);
++    if (!shaderPath.empty() && !xray) {
++        drawShader(data);
++        return data.opacity < 1.0;
++    }
++
+     if (xray) {
+         if (border > 0) {
+             const int PIROUND = std::min(MINHALFBORDER, std::round(border * M_PI));
+@@ -105,6 +157,217 @@ bool CShape::draw(const SRenderData& data) {
+     return data.opacity < 1.0;
+ }
+ 
++CShape::~CShape() {
++    if (audioPid > 0) {
++        kill(audioPid, SIGKILL); // ends the reader's read()
++        waitpid(audioPid, nullptr, 0);
++    }
++    if (audioThread.joinable())
++        audioThread.join();
++    if (audioFd >= 0)
++        close(audioFd);
++    if (shaderProg)
++        glDeleteProgram(shaderProg);
++    if (glassTex)
++        glDeleteTextures(1, &glassTex);
++}
++
++void CShape::tick(int ms) {
++    static std::unordered_set<std::string> ticking;
++    if (!ticking.insert(outputPort).second)
++        return;
++    g_pHyprlock->addTimer(
++        std::chrono::milliseconds(ms),
++        [PORT = outputPort](auto, auto) {
++            ticking.erase(PORT);
++            g_pHyprlock->renderOutput(PORT);
++        },
++        nullptr);
++}
++
++void CShape::drawShader(const SRenderData& data) {
++    if (!shaderTried) {
++        shaderTried = true;
++        std::ifstream     file(absolutePath(shaderPath, ""));
++        std::stringstream body;
++        body << file.rdbuf();
++        if (file.good() && !body.str().empty())
++            shaderProg = g_pRenderer->createCustomProgram(body.str());
++        else
++            Log::logger->log(Log::ERR, "custom shader: cannot read {}", shaderPath);
++        shaderStart = std::chrono::steady_clock::now();
++    }
++    if (!shaderProg)
++        return;
++
++    std::vector<float> levels;
++    if (audioBars > 0) {
++        std::lock_guard<std::mutex> lg(audioMutex);
++        levels = audioLevels;
++        levels.resize(audioBars, 0.F);
++    }
++    const auto  NOW = std::chrono::steady_clock::now();
++    const float DT  = shaderLast.time_since_epoch().count() ? std::min(std::chrono::duration<float>(NOW - shaderLast).count(), 0.1F) : 0.F;
++    shaderLast      = NOW;
++    if (!shaderData.empty())
++        readShaderData();
++    for (size_t i = 0; i < shaderTarget.size(); i++) {
++        const float D = shaderTarget[i] - shaderArgs[i];
++        // big numbers are packed fields, not levels: never in between
++        shaderArgs[i] = std::abs(shaderTarget[i]) > 1000.F || std::abs(D) < 1e-4F ? shaderTarget[i] : shaderArgs[i] + D * (1.F - std::exp(-3.F * DT));
++    }
++    shaderPhase += DT * (shaderArgs.empty() ? 1.F : shaderArgs[0]);
++    shaderTyped += (g_pHyprlock->getPasswordBufferDisplayLen() - shaderTyped) * (1.F - std::exp(-12.F * DT));
++
++    const int AUTH = g_pHyprlock->isFadingOutOrTerminating() ? 3 : g_pAuth->m_bDisplayFailText ? 2 : g_pAuth->checkWaiting() ? 1 : 0;
++    if (AUTH != shaderAuth || shaderAuthSince.time_since_epoch().count() == 0) {
++        shaderAuth      = AUTH;
++        shaderAuthSince = NOW;
++    }
++
++    SCustomShaderState state;
++    state.time     = std::chrono::duration<float>(NOW - shaderStart).count();
++    state.phase    = shaderPhase;
++    state.typed    = shaderTyped;
++    state.auth     = shaderAuth;
++    state.color2   = shaderColor2;
++    state.color3   = shaderColor3;
++    state.authTime = std::chrono::duration<float>(NOW - shaderAuthSince).count();
++    if (shaderBackdrop && captureBehind(CBox{pos, size}.round(), 0, state.copyBox))
++        state.backdrop = glassTex;
++    g_pRenderer->renderCustom(CBox{pos, size}, shaderProg, shaderColor, state, shaderArgs, levels, data.opacity);
++    if (shaderFps > 0)
++        tick(1000 / shaderFps);
++}
++
++// shader_data: a file of up to 16 numbers, replaced by whoever feeds it.
++void CShape::readShaderData() {
++    const auto NOW = std::chrono::steady_clock::now();
++    if (shaderDataRead.time_since_epoch().count() && NOW - shaderDataRead < std::chrono::milliseconds(250))
++        return;
++    shaderDataRead = NOW;
++    std::ifstream      file(absolutePath(shaderData, ""));
++    std::vector<float> values;
++    for (float v; values.size() < 16 && file >> v;)
++        values.push_back(v);
++    if (values.empty())
++        return; // missing or being replaced: keep the last numbers
++    if (shaderArgs.size() != values.size())
++        shaderArgs = values;
++    shaderTarget = values;
++}
++
++// cava -p audio_conf, which must ask for `bars = audio_bars` in raw 16 bit binary.
++void CShape::startAudio() {
++    const auto CAVA = findInPath("cava");
++    int        fds[2];
++    if (CAVA.empty() || pipe2(fds, O_CLOEXEC) != 0)
++        return;
++    std::string conf = absolutePath(audioConf, ""), flag = "-p", bin = CAVA;
++    char*       argv[] = {bin.data(), flag.data(), conf.data(), nullptr};
++
++    const pid_t PID = fork();
++    if (PID == 0) {
++        prctl(PR_SET_PDEATHSIG, SIGKILL); // never outlive the lock screen
++        dup2(fds[1], STDOUT_FILENO);
++        const int NUL = open("/dev/null", O_RDONLY);
++        if (NUL >= 0)
++            dup2(NUL, STDIN_FILENO);
++        execv(argv[0], argv);
++        _exit(127);
++    }
++    close(fds[1]);
++    if (PID < 0) {
++        close(fds[0]);
++        return;
++    }
++    audioPid    = PID;
++    audioFd     = fds[0];
++    audioThread = std::thread([this, fd = audioFd, n = (size_t)audioBars, PORT = outputPort]() {
++        std::vector<uint16_t> frame(n), last(n, 0);
++        while (true) {
++            size_t got = 0;
++            while (got < n * 2) {
++                const ssize_t N = read(fd, (char*)frame.data() + got, n * 2 - got);
++                if (N < 0 && errno == EINTR)
++                    continue;
++                if (N <= 0)
++                    return;
++                got += N;
++            }
++            if (frame == last)
++                continue; // silence costs nothing
++            last = frame;
++            {
++                std::lock_guard<std::mutex> lg(audioMutex);
++                audioLevels.assign(n, 0.F);
++                for (size_t i = 0; i < n; i++)
++                    audioLevels[i] = frame[i] / 65535.F;
++            }
++            g_pHyprlock->addTimer(std::chrono::milliseconds(0), [PORT](auto, auto) { g_pHyprlock->renderOutput(PORT); }, nullptr);
++        }
++    });
++}
++
++// Copies what has been drawn so far behind the box into glassTex, mipmapped.
++bool CShape::captureBehind(const CBox& box, double margin, CBox& copy) {
++    copy   = {box.x - margin, box.y - margin, box.w + 2 * margin, box.h + 2 * margin};
++    copy.x                = std::max(0.0, copy.x);
++    copy.y                = std::max(0.0, copy.y);
++    copy.w                = std::min(viewport.x, box.x + box.w + margin) - copy.x;
++    copy.h                = std::min(viewport.y, box.y + box.h + margin) - copy.y;
++    copy.round();
++    if (copy.w < 1 || copy.h < 1)
++        return false;
++
++    if (!glassTex)
++        glGenTextures(1, &glassTex);
++    glActiveTexture(GL_TEXTURE0);
++    glBindTexture(GL_TEXTURE_2D, glassTex);
++    if (glassTexSize != Vector2D{copy.w, copy.h}) {
++        glassTexSize = {copy.w, copy.h};
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, copy.w, copy.h, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++    }
++
++    GLint drawFb = 0;
++    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFb);
++    glBindFramebuffer(GL_READ_FRAMEBUFFER, drawFb);
++    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, copy.x, copy.y, copy.w, copy.h);
++    glGenerateMipmap(GL_TEXTURE_2D);
++    glBindTexture(GL_TEXTURE_2D, 0);
++    return true;
++}
++
++// Glass: copy what has been drawn so far behind the box (plus a margin the
++// blur and the bend reach into), mipmap it, and draw it back through the glass
++// shader. Recomputed every frame, so it follows an animated background.
++bool CShape::drawGlass(const SRenderData& data) {
++    const Vector2D VBORDER = {border, border};
++    const CBox     BOX     = CBox{pos + VBORDER, size}.round();
++
++    CBox           copy;
++    if (!captureBehind(BOX, std::ceil(3.0 * std::exp2(glassBlur) + 2.0), copy))
++        return false;
++
++    const int ROUND = roundingForBox(BOX, rounding);
++    g_pRenderer->renderGlass(BOX, glassTex, copy, ROUND, glassBlur, glassBend, glassChroma, color, data.opacity);
++
++    // The chroma arc moves. (An animated background redraws the cards anyway.)
++    if (glassChroma > 0.001)
++        tick(33);
++
++    if (border > 0) {
++        const CBox BORDERBOX = {pos, size + VBORDER * 2.0};
++        g_pRenderer->renderBorder(BORDERBOX, borderGrad, border, roundingForBorderBox(BORDERBOX, rounding, border), data.opacity);
++    }
++
++    return data.opacity < 1.0;
++}
++
+ void CShape::onAssetUpdate(ResourceID id, ASP<CTexture> newAsset) {
+     ;
+ }
+diff --git a/src/renderer/widgets/Shape.hpp b/src/renderer/widgets/Shape.hpp
+index b2be862..33cd922 100644
+--- a/src/renderer/widgets/Shape.hpp
++++ b/src/renderer/widgets/Shape.hpp
+@@ -8,11 +8,16 @@
+ #include <string>
+ #include <unordered_map>
+ #include <any>
++#include <atomic>
++#include <chrono>
++#include <mutex>
++#include <thread>
++#include <vector>
+ 
+ class CShape : public IWidget {
+   public:
+     CShape()          = default;
+-    virtual ~CShape() = default;
++    virtual ~CShape();
+ 
+     void         registerSelf(const ASP<CShape>& self);
+ 
+@@ -25,8 +30,36 @@ class CShape : public IWidget {
+     virtual void onHover(const Vector2D& pos);
+ 
+   private:
++    bool               drawGlass(const SRenderData& data);
++    void               drawShader(const SRenderData& data);
++    bool               captureBehind(const CBox& box, double margin, CBox& copy);
++    void               readShaderData();
++    void               startAudio();
++    void               tick(int ms); // redraw this output in `ms`, once however many shapes ask
+     AWP<CShape>        m_self;
+ 
++    std::string        shaderPath, audioConf;
++    std::vector<float> shaderArgs;
++    std::string        shaderData;               // file of args, re-read while locked
++    std::vector<float> shaderTarget;             // its numbers; shaderArgs eases towards them
++    bool               shaderBackdrop = false;
++    float              shaderPhase = 0, shaderTyped = 0;
++    int                shaderAuth  = 0;
++    std::chrono::steady_clock::time_point shaderLast, shaderAuthSince, shaderDataRead;
++    CHyprColor         shaderColor, shaderColor2, shaderColor3;
++    int                shaderFps  = 30;
++    int                audioBars  = 0;
++    GLuint             shaderProg = 0;
++    bool               shaderTried = false;
++    std::chrono::steady_clock::time_point shaderStart;
++
++    // cava's raw 16 bit frames, read by a thread
++    std::thread        audioThread;
++    std::mutex         audioMutex;
++    std::vector<float> audioLevels;
++    pid_t              audioPid = -1;
++    int                audioFd  = -1;
++
+     CFramebuffer       shapeFB;
+ 
+     int                rounding;
+@@ -39,6 +72,12 @@ class CShape : public IWidget {
+     CBox               shapeBox;
+     CBox               borderBox;
+     bool               xray;
++    bool               glass       = false;
++    float              glassBlur   = 2.0;
++    float              glassBend   = 54.0;
++    float              glassChroma = 0.0; // chroma_warp, 0..1
++    GLuint             glassTex    = 0; // what the frame looked like behind the box, mipmapped
++    Vector2D           glassTexSize;
+ 
+     std::string        halign, valign;
+ 
+@@ -46,5 +85,6 @@ class CShape : public IWidget {
+     std::string        onclickCommand;
+ 
+     Vector2D           viewport;
++    std::string        outputPort;
+     CShadowable        shadow;
+ };
