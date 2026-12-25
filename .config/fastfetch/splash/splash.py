@@ -540,195 +540,188 @@ def render_arch3d(H, pal, nframes=260):
     return _emblem_frames(H, W, pal, poses, cam_d, depth)
 
 
-def render_adrift(H, pal, nframes=260):
-    """An astronaut adrift high above a planet: tumbling freely through space
-    (see _tumble), a snapped tether whipping behind, the visor flashing as it
-    swings through the sun, a distress beacon blinking on the helmet. Below,
-    the planet's sunlit limb with its glowing atmosphere, cloud bands drifting
-    and city lights on the night side; stars above. The suit is ray-traced
-    from ellipsoids (helmet, torso, backpack, limbs, gloves, boots), with the
-    visor and chest panel painted on."""
+def render_rose(H, pal, nframes=320):
+    """A single rose in a glass bud vase. The rose (the parametric rose
+    surface of math art) turns slowly and breathes, its petals opening and
+    closing a little. Once a loop a petal comes loose, flutters down to the
+    table and fades. Bubbles rise through the water past the stem, which
+    bends where it enters the water, and a caustic shimmers on the table."""
     import numpy as np
-    W = round(H * CELL_ASPECT * 1.15)
-    primary, secondary = accents(pal)
-    dark, light = pal[0], pal[15]
-    lut_suit = gradient([mix(dark, primary, 0.3), mix(light, primary, 0.45), mix(light, primary, 0.15), light]).astype(float)
-    lut_trim = gradient([mix(dark, primary, 0.3), primary, mix(primary, light, 0.5), light]).astype(float)
-    lut_visor = gradient([mix(dark, secondary, 0.2), secondary, mix(secondary, light, 0.6), light]).astype(float)
-    beacon = np.array(max(pal[1:7], key=lambda c: c[0] - (c[1] + c[2]) / 2), float)
+    W = round(H * 1.75)
     tau = 2 * math.pi
-    rng = np.random.default_rng(1969)
+    dark, light = pal[0], pal[15]
 
-    def seg(p, q, r):  # an ellipsoid spanning p..q (model space), r thick
-        p, q = np.array(p, float), np.array(q, float)
-        d = q - p
-        half = np.linalg.norm(d) / 2 + 0.35 * r
-        d /= np.linalg.norm(d)
-        axis = np.cross([0, 1, 0], d)
-        rot = _turn(axis, math.acos(np.clip(d[1], -1, 1))) if np.linalg.norm(axis) > 1e-9 else np.eye(3)
-        return (p + q) / 2, (r, half, r), rot
+    def pick(h0):  # the most vivid palette colour near a hue
+        return max(pal[1:7], key=lambda c: _hsv(c)[1] * _hsv(c)[2] * (1 - 3 * min(abs(_hsv(c)[0] - h0), 1 - abs(_hsv(c)[0] - h0))))
 
-    eye = np.eye(3)
-    # centre, radii, orientation (local -> model), material: 0 suit, 1 trim, 2 backpack
-    parts = [((0, 0.82, 0.04), (0.46, 0.46, 0.46), eye, 0),       # helmet
-             ((0, 0.10, 0), (0.46, 0.48, 0.32), eye, 0),           # torso
-             ((0, 0.16, -0.38), (0.42, 0.50, 0.17), eye, 2),       # backpack
-             ((0, -0.34, 0), (0.38, 0.24, 0.28), eye, 0)]          # hips
-    for s in (-1, 1):  # limbs flung wide, the way a body tumbles
-        parts += [(*seg((s * 0.42, 0.36, 0), (s * 0.80, 0.50, 0.05), 0.18), 0),
-                  (*seg((s * 0.80, 0.50, 0.05), (s * 1.04, 0.70, 0.14), 0.16), 0),
-                  ((s * 1.10, 0.78, 0.17), (0.15, 0.15, 0.15), eye, 1),
-                  (*seg((s * 0.20, -0.44, 0), (s * 0.42, -0.84, 0.08), 0.20), 0),
-                  (*seg((s * 0.42, -0.84, 0.08), (s * 0.54, -1.18, 0), 0.18), 0),
-                  ((s * 0.57, -1.28, 0.08), (0.18, 0.12, 0.25), eye, 1)]
-    parts = [(np.array(c, float), np.array(r, float), rot, m) for c, r, rot, m in parts]
-    helmet_c = parts[0][0]
+    bloom = pick(0.6)                               # the bluest: a blue rose when the wallpaper has one
+    leaf = mix(pick(0.33), dark, 0.3)
+    glass = mix(light, bloom, 0.15)
+    lut_rose = gradient([mix(dark, bloom, 0.25), bloom, mix(bloom, light, 0.55), light]).astype(float)
+    lut_leaf = gradient([mix(dark, leaf, 0.3), leaf, mix(leaf, light, 0.4)]).astype(float)
 
-    def tether(t):  # from the backpack, slack, its free end whipping about
-        s = np.linspace(0, 1, 60)
-        lead = np.array([0.35, -0.55, -0.75]) / np.linalg.norm([0.35, -0.55, -0.75])
-        slack = np.stack([np.sin(tau * 2 * t + 4 * s + 0.5), np.sin(tau * 3 * t + 3.3 * s + 1.7),
-                          np.cos(tau * 2 * t + 5 * s)], 1)
-        return np.array([0.14, -0.2, -0.52]) + 0.8 * s[:, None] * lead + 0.25 * (s ** 1.4)[:, None] * slack
+    # the rose: its surface, sampled on a (petal width x spiral) grid
+    xs, ts = np.meshgrid(np.linspace(0, 1, 30), np.linspace(4 * math.pi, 24 * math.pi, 1800))
 
-    # how far back it sits: everything, tether included, stays in frame
-    dirs = np.array([d for d in itertools.product((-1, 0, 1), repeat=3) if any(d)], float)
-    dirs /= np.linalg.norm(dirs, axis=1)[:, None]
-    hull = np.concatenate([c + (dirs * r) @ rot.T for c, r, rot, _ in parts])
-    cam_d = 6.5
-    ay = 1.2 / cam_d
-    ax = ay * W / (H * CELL_ASPECT)
-    motion = [(R, off * 0.5) for R, off in (_tumble(fi / nframes) for fi in range(nframes))]
-    back = max(_fit_distance(np.r_[hull, tether(fi / nframes)] @ R.T + off, ax, ay)
-               for fi, (R, off) in enumerate(motion))
+    def rose(open_):
+        p = (math.pi / 2) * np.exp(-ts / (8 * math.pi)) * open_
+        u = 1 - (1 - np.mod(3.6 * ts, 2 * math.pi) / math.pi) ** 4 / 2 + np.sin(15 * ts) / 150
+        y = 2 * (xs ** 2 - xs) ** 2 * np.sin(p)
+        r = u * (xs * np.sin(p) + y * np.cos(p))
+        h = u * (xs * np.cos(p) - y * np.sin(p))
+        P = np.stack([r * np.cos(ts), h, r * np.sin(ts)], -1)            # y up
+        N = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1))
+        N /= np.linalg.norm(N, axis=-1, keepdims=True) + 1e-12
+        return P.reshape(-1, 3), N.reshape(-1, 3), xs.reshape(-1)
 
-    sx, sy = 3, 6
-    iw, ih = W * sx, H * sy
-    PX, PY = np.meshgrid(((np.arange(iw) + 0.5) / iw * 2 - 1) * ax, (1 - (np.arange(ih) + 0.5) / ih * 2) * ay)
-    rays = np.stack([PX, PY, -np.ones_like(PX)], -1).reshape(-1, 3)   # camera at origin
-    key = np.array([-0.45, 0.6, 0.65]) / np.linalg.norm([-0.45, 0.6, 0.65])
-    under = np.array([0.1, -1.0, 0.2]) / np.linalg.norm([0.1, -1.0, 0.2])
+    def tipped(a):
+        c, s_ = math.cos(a), math.sin(a)
+        return np.array([[1, 0, 0], [0, c, -s_], [0, s_, c]])
+
+    def spun(a):
+        c, s_ = math.cos(a), math.sin(a)
+        return np.array([[c, 0, s_], [0, 1, 0], [-s_, 0, c]])
+
+    # layout, in cells: the head on top, a little stem with a leaf, the vase
+    sx, sy = 4, 8
+    head_rows = 0.38 * H
+    lip, base = 0.5 * H, H - 1.5                    # the vase's rim and foot rows
+    q0 = rose(1.0)[0] @ tipped(0.66).T
+    S = head_rows * sy / (q0[:, 1].max() - q0[:, 1].min())           # px per unit
+    top = q0[:, 1].max()
+    vc = W * 0.42                                   # the vase's axis
+    stem_top = (top - 0.0) * S / sy                 # the rose's base, in rows
+    ry = lambda rad: rad * 0.22                     # ellipses: seen from a little above
+
+    vv = np.linspace(0, 1, 200)
+    prof = np.interp(vv, [0, 0.08, 0.22, 0.38, 0.62, 0.82, 0.95, 1.0],
+                     [0.34, 0.28, 0.19, 0.21, 0.43, 0.45, 0.36, 0.28])
+    prof = np.convolve(np.r_[[prof[0]] * 6, prof, [prof[-1]] * 6], np.ones(13) / 13, "valid")
+    k_r = (base - lip) * 0.95                       # profile units -> rows
+    vrow = lip + vv * (base - lip)
+    rad = prof * k_r                                # radius, in rows
+    water = 0.42                                    # the water line, as a fraction down the vase
+    iw_ = int(water * 199)
+    a_ = np.linspace(0, tau, 160, endpoint=False)
+
+    def ellipse(row, radius):
+        return row + ry(radius) * np.sin(a_), vc + radius * CELL_ASPECT * np.cos(a_), np.sin(a_) > 0
+
+    stem_s = np.linspace(0, 1, 80)
+    stem_r = stem_top + (base - 0.4 - stem_top) * stem_s
+    stem_c = vc + 0.6 * np.sin(math.pi * stem_s) - 0.3 * stem_s
+    under = stem_r > vrow[iw_]
+    stem_c = np.where(under, stem_c + 0.7, stem_c)  # bent by the water
+
+    LY, LX = (np.mgrid[0:H * sy, 0:W * sx] + 0.5) / [[[sy]], [[sx]]]   # subpixel centres, in cells
+    rng = np.random.default_rng(7)
+    bubbles = [(rng.uniform(0, 1), rng.uniform(-1.2, 1.2), rng.uniform(0.25, 0.4)) for _ in range(3)]
+    key = np.array([-0.4, 0.6, 0.7]) / np.linalg.norm([-0.4, 0.6, 0.7])
     ramp = " .:-=+*#%@"
-    stars = [(int(rng.integers(0, H)), int(rng.integers(0, W)), rng.uniform(0, tau), rng.random() < 0.25)
-             for _ in range(12)]
-
-    # the planet: a huge sphere whose limb curves across the bottom of the frame
-    p_r = 1.5 * H                                   # radius, in rows
-    p_row, p_col = 0.7 * H + p_r, 0.3 * W           # centre
-    rr, cc = np.mgrid[0:H, 0:W] + 0.5
-    pdx, pdy = (cc - p_col) / CELL_ASPECT, rr - p_row
-    pd = np.hypot(pdx, pdy)
-    ground = pd < p_r
-    pn = np.stack([pdx / p_r, -pdy / p_r, np.sqrt(np.clip(1 - (pdx ** 2 + pdy ** 2) / p_r ** 2, 0, 1))], -1)
-    p_lit = np.clip(pn @ key, 0, 1)
-    city = ground & (p_lit < 0.2) & (_hash(rr, cc) > 0.9)
-    arc = np.linspace(math.pi * 1.02, math.pi * 1.98, 400)
-    limb = _curve_cells(p_row + p_r * np.sin(arc), p_col + p_r * CELL_ASPECT * np.cos(arc))
-    limb = [(r, c, ch, float(np.clip(math.cos(arc[i]) * key[0] - math.sin(arc[i]) * key[1], 0, 1)))
-            for r, c, ch, _, i in limb if 0 <= r < H and 0 <= c < W]
-    glyph_ground = np.array(list(" .:"))
-
-    def to_screen(p):
-        z = -p[..., 2]
-        return (1 - p[..., 1] / z / ay) / 2 * H, (p[..., 0] / z / ax + 1) / 2 * W, z
-
     frames = []
-    for fi, (R, off) in enumerate(motion):
+    for fi in range(nframes):
         t = fi / nframes
-        centre = off - [0.0, 0.0, back]          # the model's origin, camera space
-        o_m = R.T @ -centre                      # the camera, model space
-        d_m = rays @ R
-        best_t = np.full(len(rays), np.inf)
-        best_k = np.full(len(rays), -1)
-        for k, (c, r, rot, _) in enumerate(parts):
-            ol = ((o_m - c) @ rot) / r
-            dl = (d_m @ rot) / r
-            a, b = np.sum(dl * dl, 1), 2 * dl @ ol
-            disc = b * b - 4 * a * (ol @ ol - 1)
-            tt = np.where(disc >= 0, (-b - np.sqrt(np.maximum(disc, 0))) / (2 * a), np.inf)
-            closer = (tt > 0) & (tt < best_t)
-            best_t, best_k = np.where(closer, tt, best_t), np.where(closer, k, best_k)
-        hit = best_k >= 0
-        kk = best_k[hit]
-        p = o_m + best_t[hit, None] * d_m[hit]
-        n_m = np.zeros_like(p)
-        mat = np.zeros(len(p), int)
-        for k, (c, r, rot, m) in enumerate(parts):
-            sel = kk == k
-            n_m[sel] = (2 * ((p[sel] - c) @ rot) / r ** 2) @ rot.T
-            mat[sel] = m
-        n_m /= np.linalg.norm(n_m, axis=1, keepdims=True)
-        # painted on: the visor across the front of the helmet, the chest panel
-        hn = (p - helmet_c) / 0.46
-        visor = (kk == 0) & (hn[:, 2] > 0.2) & (hn[:, 1] > -0.45) & (hn[:, 1] < 0.55)
-        panel = (kk == 1) & (n_m[:, 2] > 0.6) & (np.abs(p[:, 0]) < 0.18) & (p[:, 1] > -0.02) & (p[:, 1] < 0.26)
-        mat = np.where(panel, 1, mat)
+        chs = np.full((H, W), " ")
+        rgb = np.zeros((H, W, 3))
+        lay = np.zeros((H, W), int)
 
-        n_c = n_m @ R.T
-        view = -(p @ R.T + centre)
-        view /= np.linalg.norm(view, axis=1, keepdims=True)
-        half = key + view
-        half /= np.linalg.norm(half, axis=1, keepdims=True)
-        diff = np.clip(n_c @ key, 0, None)
-        fill = np.clip(n_c @ under, 0, None)
-        ndv = np.sum(n_c * view, 1)
-        rim = (1 - np.abs(ndv)) ** 2.2
-        spec = np.clip(np.sum(n_c * half, 1), 0, None)
-        base = np.choose(mat, [0.92, 0.75, 0.7])
-        lum = base * (0.1 + 0.72 * diff + 0.14 * fill) + 0.3 * rim + 0.3 * spec ** 20
-        sky = np.clip((2 * ndv[:, None] * n_c - view)[:, 1], 0, None)   # what the visor reflects
-        lum = np.where(visor, 0.12 + 0.15 * diff + 0.25 * sky + 0.45 * rim + 1.2 * spec ** 60, lum)
-        lum = np.clip(lum, 0, 1)
-        col = np.where((mat == 1)[:, None], _lut(lut_trim, lum), _lut(lut_suit, lum))
-        col = np.where(visor[:, None], _lut(lut_visor, lum), col)
+        def put(r, c, ch, colour, layer):
+            r, c = int(math.floor(r)), int(math.floor(c))
+            if 0 <= r < H and 0 <= c < W and layer >= lay[r, c]:
+                chs[r, c], rgb[r, c], lay[r, c] = ch, colour, layer
 
-        value = np.zeros(len(rays))
-        value[hit] = lum
-        rgb = np.zeros((len(rays), 3))
-        rgb[hit] = col
-        cov, val, cell_rgb, cx, cy = downsample(hit.reshape(ih, iw), value.reshape(ih, iw),
-                                                rgb.reshape(ih, iw, 3), H, W, sy, sx)
-        chars = cell_chars(cov, val, cx, cy, ramp)
-        cell_rgb = cell_rgb.astype(float)
-        depth = best_t.reshape(H, sy, W, sx).min((1, 3))
+        def curve(rows, cols, colour, layer, keep=None):
+            for r, c, ch, _, i in _curve_cells(rows, cols):
+                if keep is None or keep[i]:
+                    put(r, c, ch, colour, layer)
 
-        # the planet below, behind the astronaut
-        empty = chars == " "
-        band = 0.5 + 0.5 * np.sin(tau * (3 * cc / W + t) + 1.3 * rr + 0.8 * np.sin(tau * (2 * cc / W - t)))
-        gv = band ** 3 * p_lit                     # sparse cloud bands, dim: it is far away
-        show = ground & empty & (gv > 0.25)
-        chars = np.where(show, glyph_ground[np.where(gv > 0.6, 2, 1)], chars)
-        cell_rgb = np.where(show[..., None], np.array(mix(dark, primary, 0.35), float)[None, None]
-                            * (0.8 + 0.5 * gv[..., None]), cell_rgb)
-        lights = city & empty & (np.sin(tau * 4 * t + 40 * _hash(cc, rr)) > -0.3)
-        chars = np.where(lights, ".", chars)
-        cell_rgb = np.where(lights[..., None], np.array(mix(secondary, light, 0.4), float), cell_rgb)
-        for r_, c_, ch, lit in limb:   # the atmosphere along the limb
-            if chars[r_, c_] == " " or ground[r_, c_] and empty[r_, c_]:
-                chars[r_, c_] = ch
-                cell_rgb[r_, c_] = mix(mix(dark, primary, 0.5), mix(primary, light, 0.6), 0.25 + 0.75 * lit)
-        # stars, above the planet
-        for r_, c_, ph, bright in stars:
-            if chars[r_, c_] == " " and not ground[r_, c_]:
-                tw = 0.5 + 0.5 * math.sin(tau * 5 * t + ph)
-                chars[r_, c_] = "+" if bright and tw > 0.7 else "."
-                cell_rgb[r_, c_] = mix(dark, light, (0.55 if bright else 0.3) + 0.25 * tw)
-        # the tether, hidden where the body is in front of it
-        rows, cols, z = to_screen(tether(t) @ R.T + centre)
-        for r_, c_, ch, _, i in _curve_cells(rows, cols):
-            if 0 <= r_ < H and 0 <= c_ < W and (z[i] < depth[r_, c_] or chars[r_, c_] in " .+"):
-                chars[r_, c_] = ch
-                cell_rgb[r_, c_] = mix(dark, light, 0.35 + 0.4 * (1 - i / 60))
-        # the distress beacon on top of the helmet, when it faces us
-        bp = helmet_c + 0.47 * np.array([0, 0.97, -0.24])
-        pc = R @ bp + centre
-        br, bc, bz = to_screen(pc)
-        br, bc = int(br), int(bc)
-        facing = (R @ (bp - helmet_c)) @ -pc > 0
-        if fi % 26 < 2 and facing and 0 <= br < H and 0 <= bc < W and bz <= depth[br, bc] + 0.1:
-            chars[br, bc] = "*"
-            cell_rgb[br, bc] = mix(beacon, light, 0.3)
-        frames.append((chars, np.clip(cell_rgb, 0, 255).astype(np.uint8)))
+        # the vase: back of the rim and water first, then the stem seen
+        # through the glass, then the glass's front edges and highlights
+        for row, radius, front_col, back_col, layer_b, layer_f in (
+                (lip, rad[0], glass, mix(dark, glass, 0.45), 1, 5),
+                (vrow[iw_], rad[iw_] * 0.97, mix(dark, glass, 0.6), mix(dark, glass, 0.35), 1, 3)):
+            r_, c_, front = ellipse(row, radius)
+            curve(r_, c_, back_col, layer_b, ~front)
+            curve(r_, c_, front_col, layer_f, front)
+        r_, c_, front = ellipse(base, rad[-1])
+        curve(r_, c_, mix(dark, glass, 0.7), 4, front)
+        curve(vrow, vc - rad * CELL_ASPECT, glass, 4)
+        curve(vrow, vc + rad * CELL_ASPECT, mix(dark, glass, 0.6), 4)
+        hl = (vv > 0.45) & (vv < 0.86)
+        curve(vrow[hl], vc - 0.55 * rad[hl] * CELL_ASPECT, mix(glass, light, 0.6), 4)
+        hl = (vv > 0.55) & (vv < 0.74)
+        curve(vrow[hl], vc + 0.62 * rad[hl] * CELL_ASPECT, mix(dark, glass, 0.55), 4)
+        inside = stem_r > lip
+        curve(stem_r[inside & ~under], stem_c[inside & ~under], mix(dark, leaf, 0.75), 2)
+        curve(stem_r[under], stem_c[under], mix(mix(dark, leaf, 0.6), glass, 0.3), 2)
+        for ph, dx, sp in bubbles:   # rising through the water
+            u = (t / sp * 2 + ph) % 1.0
+            r = base - 0.6 - u * (base - 0.6 - vrow[iw_])
+            put(r, vc + dx + 0.3 * math.sin(tau * 3 * u), "o" if u < 0.6 else ".", mix(dark, glass, 0.8), 5)
+        # the table: a soft shadow and the light the water throws onto it
+        for dc in range(-4, 5):
+            put(H - 1, vc + dc - 1, "_" if abs(dc) < 3 else ".", mix(dark, glass, 0.22), 1)
+        for j in range(4):
+            sh = 0.5 + 0.5 * math.sin(tau * 4 * t + j * 1.9)
+            if sh > 0.35:
+                put(H - 1, vc + 4.5 + j, "~" if sh > 0.75 else ".", mix(mix(dark, glass, 0.4), bloom, 0.3 + 0.4 * sh), 6)
+
+        # the stem above the rim, and its leaf, swaying a little
+        out = ~inside
+        curve(stem_r[out], stem_c[out], mix(dark, leaf, 0.9), 7)
+        # a pointed oval off the stem, lit on top, with a dark midrib
+        ang = -0.5 + 0.08 * math.sin(tau * t)
+        ar, ac = stem_top + 0.5 * (lip - stem_top), vc + 0.6
+        vx, vy = (LX - ac) / CELL_ASPECT, LY - ar                       # in rows, undistorted
+        lu = vx * math.cos(ang) + vy * math.sin(ang)
+        lw = -vx * math.sin(ang) + vy * math.cos(ang)
+        lm = (lu > 0) & (lu < 2.7) & (np.abs(lw) < 0.6 * np.sin(math.pi * np.clip(lu / 2.7, 0, 1)) ** 0.85)
+        lv = np.where(lw < 0, 0.8, 0.45) - np.where(np.abs(lw) < 0.07, 0.3, 0)
+        cov, v, c_rgb, cx, cy = downsample(lm, lv, _lut(lut_leaf, lv).astype(np.uint8), H, W, sy, sx)
+        lf = cell_chars(cov, v, cx, cy, ramp) != " "
+        chs = np.where(lf & (lay <= 7), cell_chars(cov, v, cx, cy, ramp), chs)
+        rgb = np.where((lf & (lay <= 7))[..., None], c_rgb, rgb)
+        lay = np.where(lf, np.maximum(lay, 7), lay)
+
+        # the rose, breathing and turning
+        P, N, X = rose(1 + 0.06 * math.sin(2 * tau * t))
+        R = tipped(0.66 + 0.03 * math.sin(tau * t)) @ spun(tau * t)
+        q, n = P @ R.T, N @ R.T
+        n = np.where((n[:, 2] < 0)[:, None], -n, n)                     # petals have two sides
+        px = (q[:, 0] * S + vc * sx).astype(int)
+        py = ((top - q[:, 1]) * S).astype(int)
+        ok = (px >= 0) & (px < W * sx) & (py >= 0) & (py < H * sy)
+        order = np.argsort(q[ok, 2])                                     # far first; the near win
+        ii, jj = py[ok][order], px[ok][order]
+        nn, xx, zz = n[ok][order], X[ok][order], q[ok, 2][order]
+        lum = np.clip(0.12 + 0.7 * np.clip(nn @ key, 0, None) + 0.3 * (1 - nn[:, 2]) ** 2 + 0.15 * xx, 0, 1)
+        mask = np.zeros((H * sy, W * sx), bool)
+        val = np.zeros(mask.shape)
+        zb = np.full(mask.shape, -9.0)
+        mask[ii, jj], val[ii, jj], zb[ii, jj] = True, lum, zz
+        # a dark line wherever one petal lies in front of another
+        dz = np.zeros(mask.shape)
+        dz[:-1] = np.maximum(dz[:-1], np.abs(np.diff(zb, axis=0)))
+        dz[:, :-1] = np.maximum(dz[:, :-1], np.abs(np.diff(zb, axis=1)))
+        val = np.where(mask & (dz > 0.07) & (dz < 5), val * 0.4, val)
+        col = _lut(lut_rose, val).astype(np.uint8)
+        cov, v, c_rgb, cx, cy = downsample(mask, val, col, H, W, sy, sx)
+        head = cell_chars(cov, v, cx, cy, ramp)
+        on = head != " "
+        chs = np.where(on, head, chs)
+        rgb = np.where(on[..., None], c_rgb, rgb)
+        lay = np.where(on, 8, lay)
+
+        # a petal comes loose, flutters down to the table and fades
+        t0, t1, t2 = 0.3, 0.6, 0.94
+        if t0 <= t < t2:
+            u = min((t - t0) / (t1 - t0), 1.0)
+            r = 0.8 * head_rows + (H - 1 - 0.8 * head_rows) * u ** 1.3
+            c = vc + 3.5 + 3.0 * u + 1.4 * math.sin(tau * 2.2 * u) * (1 - u)
+            fade = 1 - max(0.0, (t - 0.82) / (t2 - 0.82))
+            g = "~" if u >= 1 else "~-`,"[(fi // 3) % 4]
+            put(r, c, g, tuple(_lut(lut_rose, 0.25 + 0.4 * fade)), 9)
+        frames.append((chs, np.clip(rgb, 0, 255).astype(np.uint8)))
     return frames
 
 
@@ -1774,16 +1767,134 @@ def classic_stamp():
     return [len(files), max((f.stat().st_mtime_ns for f in files), default=0)]
 
 
+# ── scene: your own art ──────────────────────────────────────────────────────
+
+CUSTOM_FILE = CACHE / "custom"      # holds the path given to `splash custom FILE`
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"}
+
+
+def custom_path():
+    try:
+        return Path(CUSTOM_FILE.read_text().strip())
+    except OSError:
+        return None
+
+
+def custom_stamp():
+    p = custom_path()
+    try:
+        st = p.stat()
+    except (OSError, AttributeError):
+        return None
+    return [str(p), st.st_mtime_ns, st.st_size]
+
+
+def _text_art(path, pal):
+    """A text file of ASCII art as rows of (char, colour or None). SGR colours
+    are kept: the 16 terminal colours (as pywal has them), 256-colour and
+    true colour."""
+    grid = []
+    for line in path.read_text(errors="replace").replace("\r", "").expandtabs(8).split("\n"):
+        cur, row = None, []
+        for m in re.finditer(r"\x1b\[([0-9;:]*)m|\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|([^\x1b])", line):
+            if m.group(2) is not None:
+                row.append((m.group(2), cur))
+                continue
+            if m.group(1) is None:
+                continue
+            ps = [int(x or 0) for x in re.split("[;:]", m.group(1))] if m.group(1) else [0]
+            i = 0
+            while i < len(ps):
+                p = ps[i]
+                if p in (0, 39):
+                    cur = None
+                elif 30 <= p <= 37 or 90 <= p <= 97:
+                    cur = pal[p - 30 if p < 90 else p - 82]
+                elif p == 38 and i + 4 < len(ps) + 1 and ps[i + 1:i + 2] == [2]:
+                    cur, i = tuple(ps[i + 2:i + 5]), i + 4
+                elif p == 38 and ps[i + 1:i + 2] == [5] and i + 2 < len(ps):
+                    n = ps[i + 2]
+                    cur = pal[n] if n < 16 else None
+                    i += 2
+                i += 1
+        grid.append(row)
+    while grid and not "".join(ch for ch, _ in grid[-1]).strip():
+        grid.pop()
+    while grid and not "".join(ch for ch, _ in grid[0]).strip():
+        grid.pop(0)
+    return grid
+
+
+def render_custom(H, pal, nframes=160):
+    """Your own art (`splash custom FILE`): an image, sized to the info, or
+    ASCII art from a text file at its own size, colours kept (plain text takes
+    the palette). It breathes: an image swells very slightly from the bottom,
+    the way a chest does; text art brightens and dims. And a soft band of
+    light sweeps across it once a loop."""
+    import numpy as np
+    path = custom_path()
+    if path is None or not path.is_file():
+        raise ValueError("no custom art yet: run `splash custom FILE`")
+    tau = 2 * math.pi
+    primary, _ = accents(pal)
+    lut = gradient([mix(pal[0], primary, 0.4), primary, mix(primary, pal[15], 0.6), pal[15]]).astype(float)
+    if path.suffix.lower() in IMAGE_EXTS:
+        from PIL import Image
+        img = Image.open(path).convert("RGBA")
+        sx, sy = 2, 4
+        W = max(4, min(round(H * CELL_ASPECT * img.width / img.height), H * 3))
+        hi = np.asarray(img.resize((W * sx, H * sy), Image.LANCZOS), float) / 255
+        alpha = hi[..., 3]
+        if alpha.min() > 0.99:  # no transparency: key out a flat background
+            corners = hi[[0, 0, -1, -1], [0, -1, 0, -1], :3]
+            if np.ptp(corners, 0).max() < 0.08:
+                alpha = (np.abs(hi[..., :3] - corners.mean(0)).max(-1) > 0.1).astype(float)
+        ys = np.arange(H * sy) + 0.5
+        bases = []
+        for fi in range(nframes):
+            s = 1 + 0.02 * math.sin(tau * fi / nframes)          # breathing, anchored at the bottom
+            src = np.clip(H * sy - (H * sy - ys) / s, 0, H * sy - 1).astype(int)
+            rgb = hi[src, :, :3]
+            cov, val, col, cx, cy = downsample(alpha[src] > 0.5, rgb @ [0.299, 0.587, 0.114],
+                                               (rgb * 255).astype(np.uint8), H, W, sy, sx)
+            bases.append((cell_chars(cov, val, cx, cy, " .:-=+*#%@"), col.astype(float)))
+    else:
+        grid = _text_art(path, pal)
+        if not grid:
+            raise ValueError(f"{path}: no art in it")
+        h, w = len(grid), max(len(r) for r in grid)
+        chars = np.full((h, w), " ")
+        col = np.zeros((h, w, 3))
+        dens = " .'`^,:;-~=+*o#%@"
+        for r, row in enumerate(grid):
+            for c, (ch, cc) in enumerate(row):
+                chars[r, c] = ch
+                col[r, c] = cc if cc is not None else _lut(lut, 0.35 + 0.6 * (dens.find(ch) + 1) / len(dens))
+        bases = []
+        for fi in range(nframes):
+            bases.append((chars, col * (0.9 + 0.1 * (0.5 + 0.5 * math.sin(tau * fi / nframes)))))
+    frames = []
+    for fi, (chars, col) in enumerate(bases):
+        h, w = chars.shape
+        rr, cc = np.mgrid[0:h, 0:w]
+        u = 0.7 * cc / w + 0.3 * rr / h                      # a diagonal sweep of light
+        band = np.exp(-((u - (-0.25 + 1.5 * fi / nframes)) / 0.07) ** 2)[..., None]
+        col = col + (255 - col) * 0.45 * band
+        frames.append((chars, np.clip(col, 0, 255).astype(np.uint8)))
+    return frames
+
+
 SCENES = {
     "blackhole": (render_black_hole, lambda: None, "lensed black hole with a swirling accretion disk"),
     "arch": (render_arch, lambda: None, "the Arch logo as a spinning 3D emblem"),
     "arch3d": (render_arch3d, lambda: None, "the Arch emblem tumbling freely through space"),
-    "adrift": (render_adrift, lambda: None, "an astronaut tumbling helplessly through space, high above a planet"),
+    "rose": (render_rose, lambda: None, "a rose in a glass vase: it breathes, a petal falls"),
     "tux": (render_tux, lambda: None, "Tux as a hologram: built by a scan beam, turns, glitches out"),
     "darknet": (render_darknet, lambda: None, "holographic globe with data packets racing between nodes"),
     "breach": (render_breach, lambda: None, "night skyline blacked out and breached from the central tower"),
     "neuralink": (render_neuralink, lambda: None, "a neural network boots up, syncs into the Arch logo, goes dormant"),
     "classic": (render_classic, classic_stamp, "the original frames_pywal animation"),
+    "custom": (render_custom, custom_stamp, "your own image or ASCII art: splash custom FILE"),
 }
 
 
@@ -1883,20 +1994,40 @@ def fastfetch_info():
         text = sys.stdin.read()
     else:
         try:
-            text = subprocess.run(["fastfetch", "--pipe", "false", "--logo", "none"],
+            text = subprocess.run(["fastfetch", "-c", str(HERE / "hud.jsonc"),
+                                   "--pipe", "false", "--logo", "none"],
                                   capture_output=True, text=True, timeout=10).stdout
         except (OSError, subprocess.SubprocessError):
             text = ""
     lines = text.replace("\r", "").split("\n")
     while lines and not ANSI.sub("", lines[-1]).strip():
         lines.pop()
-    return lines
+    return [accent_sgr(line) for line in lines]
+
+
+SGR = re.compile(r"\x1b\[([0-9;]*)m")
+
+
+def accent_sgr(line):
+    """hud.jsonc marks its accent with bright cyan (96). The palette's own slot
+    can be nearly invisible (a dark colour 14), so paint it with the colour the
+    scenes are drawn in instead, brightened to read as text."""
+    r, g, b = mix(accents(load_palette())[0], (255, 255, 255), 0.25)
+
+    def swap(m):
+        params = m.group(1).split(";")
+        if "96" not in params:
+            return m.group(0)
+        return "\x1b[" + ";".join(f"38;2;{r};{g};{b}" if p == "96" else p for p in params) + "m"
+    return SGR.sub(swap, line)
 
 
 ROWS_FILE = CACHE / "rows"
 
 
 def cmd_draw(args):
+    if args.scene == "custom" and custom_stamp() is None:
+        sys.exit("splash: no custom art yet: run `splash custom FILE`")
     tty = os.open("/dev/tty", os.O_WRONLY | os.O_NOCTTY)
     cols, _ = term_size(tty)
     info = fastfetch_info()
@@ -2045,6 +2176,23 @@ def cmd_render(args):
         save_png(args.png, [frames[fi] for fi in picks], w, h, pal)
 
 
+def cmd_custom(args):
+    """Remember the art for the custom scene, after checking it loads."""
+    path = Path(args.file).expanduser().resolve()
+    if not path.is_file():
+        sys.exit(f"splash: no such file: {path}")
+    if path.suffix.lower() in IMAGE_EXTS:
+        try:
+            from PIL import Image
+            Image.open(path).verify()
+        except Exception as e:
+            sys.exit(f"splash: can't read {path}: {e}")
+    elif not _text_art(path, load_palette()):
+        sys.exit(f"splash: {path}: no art in it")
+    CACHE.mkdir(parents=True, exist_ok=True)
+    CUSTOM_FILE.write_text(f"{path}\n")
+
+
 def cmd_prerender(args):
     """Render every scene for the current palette at the size `splash` last
     used, so the next splash after a wallpaper change starts instantly."""
@@ -2054,6 +2202,8 @@ def cmd_prerender(args):
         rows = 19
     pal = load_palette()
     for name in SCENES:
+        if name == "custom" and custom_stamp() is None:
+            continue
         try:
             ensure_frames(name, rows, pal)
         except Exception as e:  # one broken scene shouldn't stop the others
@@ -2108,13 +2258,16 @@ def main():
     p.add_argument("--png")
     p.add_argument("--quiet", action="store_true")
     sub.add_parser("prerender")
+    p = sub.add_parser("custom")
+    p.add_argument("file")
     sub.add_parser("list")
     args = ap.parse_args()
     if args.cmd == "list":
         for name, (_, _, desc) in SCENES.items():
             print(f"{name:10} {desc}")
         return
-    {"draw": cmd_draw, "play": cmd_play, "render": cmd_render, "prerender": cmd_prerender}[args.cmd](args)
+    {"draw": cmd_draw, "play": cmd_play, "render": cmd_render, "prerender": cmd_prerender,
+     "custom": cmd_custom}[args.cmd](args)
 
 
 if __name__ == "__main__":

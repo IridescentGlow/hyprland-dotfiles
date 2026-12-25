@@ -1,0 +1,155 @@
+// The splash's info panel (splash.zsh pipes it to splash.py): a few facts on a
+// rail, one blank line apart, in the terminal's own font. Plain `fastfetch`
+// keeps config.jsonc. Previous, denser version: hud.jsonc.bak-v2.
+// Colours are terminal palette slots, so pywal recolours it:
+//   90 rails   96 accent   97 values   37 keys
+// Keys are padded with spaces, never display.key.width: that aligns with a jump
+// to an absolute column, which would land inside the splash's logo.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "none"
+  },
+  "display": {
+    "separator": "",
+    "color": {
+      "keys": "96",
+      "output": "97"
+    },
+    "percent": {
+      "type": [
+        "bar",
+        "num"
+      ],
+      "color": {
+        "green": "96",
+        "yellow": "93",
+        "red": "91"
+      }
+    },
+    "bar": {
+      "char": {
+        "elapsed": "▰",
+        "total": "▱"
+      },
+      "border": {
+        "left": "",
+        "right": ""
+      },
+      "color": {
+        "elapsed": "default",
+        "total": "90"
+      },
+      "width": 18
+    },
+    "size": {
+      "maxPrefix": "GB",
+      "binaryPrefix": "iec",
+      "ndigits": 1
+    }
+  },
+  "modules": [
+    {
+      "type": "title",
+      "format": "{#1;96}󰣇   {#1;97}{user-name}{#0;90} @ {#1;97}{host-name}"
+    },
+    {
+      "type": "custom",
+      "format": " "
+    },
+    {
+      "type": "custom",
+      "format": "{#90}┌── {#1;96}SYSTEM{#0;90} ──────────────────────────────────────────"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}│"
+    },
+    {
+      "type": "os",
+      "key": "{#90}│   {#96}   {#1;37}OS        {#0}",
+      "format": "{#97}{pretty-name}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}│"
+    },
+    {
+      "type": "wm",
+      "key": "{#90}│   {#96}󰍹   {#1;37}Desktop   {#0}",
+      "format": "{#97}{pretty-name}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}│"
+    },
+    {
+      "type": "uptime",
+      "key": "{#90}│   {#96}󰔛   {#1;37}Uptime    {#0}",
+      "format": "{#97}{?days}{days}d {?}{hours}h {minutes}m"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}│"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}├── {#1;96}HARDWARE{#0;90} ────────────────────────────────────────"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}│"
+    },
+    {
+      "type": "cpu",
+      "key": "{#90}│   {#96}   {#1;37}CPU       {#0}",
+      "format": "{#97}{name}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}│"
+    },
+    {
+      "type": "gpu",
+      "hideType": "integrated",
+      "key": "{#90}│   {#96}󰢮   {#1;37}GPU       {#0}",
+      "format": "{#97}{name}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}│"
+    },
+    {
+      "type": "memory",
+      "key": "{#90}│   {#96}󰍛   {#1;37}Memory    {#0}",
+      "format": "{percentage-bar}   {#97}{percentage}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}│"
+    },
+    {
+      "type": "disk",
+      "folders": "/",
+      "key": "{#90}│   {#96}󰋊   {#1;37}Disk      {#0}",
+      "format": "{size-percentage-bar}   {#97}{size-percentage}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}│"
+    },
+    {
+      "type": "battery",
+      "key": "{#90}│   {#96}󰁹   {#1;37}Battery   {#0}",
+      "format": "{capacity-bar}   {#97}{capacity}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}│"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}└────────────────────────────────────────────────────"
+    }
+  ]
+}

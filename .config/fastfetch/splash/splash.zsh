@@ -1,7 +1,8 @@
 # splash: animated fastfetch that leaves the prompt usable while it plays.
 #
 #   splash            default scene ($SPLASH_SCENE, else arch)
-#   splash <scene>    arch | arch3d | adrift | blackhole | tux | darknet | breach | neuralink | classic
+#   splash <scene>    arch | arch3d | rose | blackhole | tux | darknet | breach | neuralink | classic
+#   splash custom FILE  animate your own image or ASCII art (then just `splash custom`)
 #   splash stop       freeze the animation where it is
 #   splash list       show the scenes
 #
@@ -35,17 +36,19 @@ function splash {
   local scene=${1:-${SPLASH_SCENE:-arch}}
   case $scene in
     stop) _splash_stop; return 0 ;;
+    custom) if (( $# > 1 )); then python3 $_splash_py custom ${2:A} || return; fi ;;
     list) python3 $_splash_py list; return ;;
-    -h|--help|help) print -r -- "usage: splash [arch|arch3d|adrift|blackhole|tux|darknet|breach|neuralink|classic|stop|list]"; return 0 ;;
+    -h|--help|help) print -r -- "usage: splash [arch|arch3d|rose|blackhole|tux|darknet|breach|neuralink|classic|custom FILE|stop|list]"; return 0 ;;
   esac
   _splash_stop
   if [[ ! -t 1 || $TERM == (dumb|linux) ]]; then
     fastfetch
     return
   fi
-  # fastfetch runs from the shell, so it still reports zsh as the shell
+  # fastfetch runs from the shell, so it still reports zsh as the shell.
+  # hud.jsonc is the splash's own sci-fi layout; plain `fastfetch` keeps config.jsonc.
   local -a geo
-  geo=(${=$(fastfetch --pipe false --logo none 2>/dev/null | python3 $_splash_py draw --scene $scene)}) || return
+  geo=(${=$(fastfetch -c ${_splash_py:h}/hud.jsonc --pipe false --logo none 2>/dev/null | python3 $_splash_py draw --scene $scene)}) || return
   # Too small to animate: what was drawn stays as a static splash.
   (( $#geo == 4 )) || return 0
   (( LINES >= geo[1] + $(_splash_prompt_lines) + 2 )) || return 0
