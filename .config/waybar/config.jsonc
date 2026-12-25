@@ -63,13 +63,17 @@
   // ── centre ──────────────────────────────────────────────────────────────
   "group/media": {
     "orientation": "horizontal",
-    "modules": ["custom/cava", "mpris"]
+    "modules": ["cffi/cava", "mpris"]
   },
 
-  "custom/cava": {
-    "exec": "~/.config/waybar/scripts/cava.sh",
-    "format": "{}",
-    "tooltip": false
+  // Drawn by our own module (cava/cava.c, built by cava/build.sh): sizes in px.
+  "cffi/cava": {
+    "module_path": "/home/Luminara/.local/lib/waybar/cava.so",
+    "bars": 14,
+    "bar_width": 4,
+    "gap": 3,
+    "height": 16,
+    "framerate": 60
   },
 
   "mpris": {
