@@ -212,6 +212,8 @@ hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("swaync-client -t"))
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("sh -c '/home/Luminara/.config/hypr/scripts/waybar-toggle.sh'"))
 -- Wallpaper follows the Spotify cover: on/off (Spicetify colours are unaffected)
 hl.bind(mainMod .. " + ALT + W", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/spotify-wallpaper-toggle.sh"))
+-- The reverse: Spotify's Dribbblish colours follow the wallpaper instead of the cover: on/off
+hl.bind(mainMod .. " + SHIFT + ALT + W", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/spotify-theme-wallpaper.sh"))
 -- Liquid-glass terminals: on/off (see config/terminal-glass.lua)
 hl.bind(mainMod .. " + ALT + G", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/terminal-glass.sh"))
 -- ...and the glass's chroma rim (red/green/blue split circling the edges): on/off
