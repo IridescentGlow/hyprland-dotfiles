@@ -1,4 +1,5 @@
--- Liquid-glass terminals, toggled with SUPER + ALT + G (scripts/terminal-glass.sh).
+-- Liquid-glass terminals and swaync, toggled with SUPER + ALT + G
+-- (scripts/terminal-glass.sh).
 --
 -- Glass = the HyprGlass plugin (github.com/hyprnux/hyprglass, built and
 -- installed by scripts/hyprglass-build.sh): a refracting slab under each kitty
@@ -42,7 +43,30 @@ if hg then
         enabled        = false,     -- only windows tagged hyprglass_enabled
         default_theme  = "dark",
         default_preset = "pomme",   -- the Apple look-alike
+        -- swaync gets glass with the terminals (TerminalGlass.set switches
+        -- `enabled`). The control-centre panel and each notification card get
+        -- their own glass edge (contour), cut where their 6 % backgrounds are:
+        -- the cutoff the ignore_alpha blur rules in aesthetics.lua use. Glass
+        -- replaces Hyprland's blur there while on. Only the listed namespaces
+        -- get it, so Waybar keeps its own blur (add hg.layer("waybar") for glass).
+        layers = { enabled = false, mask_mode = "contour", mask_threshold = 0.04 },
     })
+    hg.layer("swaync-control-center")
+    hg.layer("swaync-notification-window")
+    -- Rofi's layer is the whole screen, so contour here too: the glass takes the
+    -- outline of what rofi draws. Its picture is opaque, so it shows only in the
+    -- apps panel, whose own background thins out (rofi/generate_transparency.sh).
+    -- Clearer than the terminals, and bent much harder and deeper at the edges.
+    hg.preset("rofi", {
+        inherits            = "pomme",
+        blur_strength       = 0.25,
+        refraction_strength = 5.0,
+        edge_thickness      = 0.085,
+        bevel_strength      = 0.8,
+        specular_strength   = 1.0,
+        dark                = { brightness = 1.05, contrast = 1.0, tint_color = 0x10101024 },
+    })
+    hg.layer("rofi", { preset = "rofi", mask_threshold = 0.02 })
 end
 
 local runtime = os.getenv("XDG_RUNTIME_DIR") or "/tmp"
@@ -52,6 +76,7 @@ TerminalGlass = {
     plugin = hg ~= nil,
     script = "/home/Luminara/.config/hypr/scripts/terminal-glass.sh",
     marker = runtime .. "/terminal-glass.on",
+    rofi   = "/home/Luminara/.config/rofi/generate_transparency.sh",
 
     -- Chroma rim on the glass, SUPER + SHIFT + ALT + G: the edge bends the
     -- backdrop harder and splits it, red strongest, green dimmer, blue faint,
@@ -125,7 +150,9 @@ function TerminalGlass.set(on)
         os.remove(TerminalGlass.marker)
     end
     TerminalGlass.rule:set_enabled(on)
+    if hg then hg.config({ layers = { enabled = on } }) end   -- swaync and rofi
     TerminalGlass.active = on
+    hl.exec_cmd(TerminalGlass.rofi)   -- reads the marker written above
 end
 
 function TerminalGlass.toggle()
@@ -166,6 +193,8 @@ local was_on = io.open(TerminalGlass.marker, "r")
 if was_on then
     was_on:close()
     TerminalGlass.set(true)
+else
+    hl.exec_cmd(TerminalGlass.rofi)   -- a new login starts without glass
 end
 
 local chroma_off = io.open(TerminalGlass.chroma.marker, "r")

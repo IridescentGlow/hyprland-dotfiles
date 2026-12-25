@@ -20,14 +20,14 @@ configuration {
     icon-theme:                 "Papirus";
     display-drun:               "";
     drun-display-format:        "{icon} {name}";
-    font:                       "Roboto 9";
+    font:                       "Roboto Medium 9";
 }
 
 window {
     width:             900px;
     height:            500px;
     padding:           0px;
-    border:            3px;
+    border:            @panel-border;
     border-color:      @outer-border;
     border-radius:     14px;
     background-color:  transparent;
@@ -74,6 +74,7 @@ entry {
 
 listview {
     background-color:  transparent;
+    border:             0px;
     columns:            1;
     lines:              8;
     spacing:            4px;

@@ -76,16 +76,18 @@ index 6dcfac3..9669dea 100644
 +// hyprctl eval (which sends no config.reloaded) starts moving straight away.
 +void kickChromaWarp();
 diff --git a/src/GlassRenderer.cpp b/src/GlassRenderer.cpp
-index 740e086..e7c3b42 100644
+index 740e086..488e576 100644
 --- a/src/GlassRenderer.cpp
 +++ b/src/GlassRenderer.cpp
-@@ -665,6 +665,16 @@ void applyGlassEffect(Render::CRenderContext& ctx,
+@@ -665,6 +665,18 @@ void applyGlassEffect(Render::CRenderContext& ctx,
      glUniform1f(uniforms.refractionStrength,  std::isfinite(refractionStrengthValue) ? refractionStrengthValue : 0.0f);
      glUniform1f(uniforms.noiseStrength,       resolvePresetFloat(resolveContext, &SPresetValues::noiseStrength, &SOverridableConfig::noiseStrength));
      glUniform1f(uniforms.chromaticAberration, resolvePresetFloat(resolveContext, &SPresetValues::chromaticAberration, &SOverridableConfig::chromaticAberration));
 +    {
++        // windows only, like the focus light: layers redraw on their own
++        // schedule, so a circling arc on them would jump instead of move
 +        const auto& cfg = resolveContext.config;
-+        const float warp  = cfg.chromaWarp ? std::clamp(static_cast<float>(**cfg.chromaWarp), 0.0f, 1.0f) : 0.0f;
++        const float warp  = !mask && cfg.chromaWarp ? std::clamp(static_cast<float>(**cfg.chromaWarp), 0.0f, 1.0f) : 0.0f;
 +        const float speed = cfg.chromaWarpSpeed ? static_cast<float>(**cfg.chromaWarpSpeed) : 1.0f;
 +        // Wrapped so the float keeps its precision. The arc goes round 0.15
 +        // turns a second, so 1000 s is a whole number of turns: no jump.
