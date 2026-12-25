@@ -11,3 +11,8 @@ graphify-out/cost.json
 .config/fastfetch/frames_pywal/
 __pycache__/
 *.bak*
+
+# Personal: calendar feed URLs (secret), agenda and to-do lists.
+.config/hypr/lockscreen/calendars.txt
+.config/hypr/lockscreen/agenda.txt
+.config/hypr/lockscreen/todo.txt
