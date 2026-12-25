@@ -154,7 +154,6 @@ def cmd_colors():
     # the clock's shadow: a deep shade of the wallpaper's own hue, not black
     r, g, b = (int(a[i:i + 2], 16) / 255 for i in (0, 2, 4))
     h = colorsys.rgb_to_hls(r, g, b)[0]
-    print(f"$textshadow = rgba({_hex(colorsys.hls_to_rgb(h, 0.10, 0.45)).lstrip('#')}8c)")
     print(f"$shadow = rgba({_hex(colorsys.hls_to_rgb(h, 0.13, 0.45)).lstrip('#')}59)")
 
 
