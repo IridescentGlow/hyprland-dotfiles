@@ -54,9 +54,36 @@ flock -w 60 9 || { echo "wallpaper-sync: another run is stuck" >&2; exit 1; }
 [ "$(cat "$REQUEST" 2>/dev/null)" = "$WALLPAPER" ] || exit 0
 
 # ---- 2. colours ----------------------------------------------------------
+# A GIF or video is themed from one frame: wal, rofi and the browser/Spotify
+# backdrops below all want a still image. A layered wallpaper's file is
+# already its flattened preview.
+#
+# Each animated wallpaper gets its OWN frame file: wal caches a palette per
+# image *path*, so one shared frame file made every GIF after the first come
+# back with that first GIF's colours (and the terminals never changed).
+mkdir -p "$HOME/.cache/wal/frames"
+THEME="$WALLPAPER"
+case "${WALLPAPER,,}" in
+    *.gif|*.mp4|*.webm|*.mkv|*.mov)
+        key=$(stat -c '%n:%Y:%s' -- "$WALLPAPER" | md5sum | cut -c1-16)
+        THEME="$HOME/.cache/wal/frames/$key.png"
+        if [ ! -s "$THEME" ]; then
+            case "${WALLPAPER,,}" in
+                *.gif) magick "${WALLPAPER}[0]" "$THEME.tmp.png" ;;
+                # a second in, past any fade-in from black
+                *) ffmpeg -v error -ss 1 -i "$WALLPAPER" -frames:v 1 -y "$THEME.tmp.png" ;;
+            esac && mv "$THEME.tmp.png" "$THEME"
+        fi
+        if [ ! -s "$THEME" ]; then
+            notify-send "Wallpaper" "cannot read a frame of $(basename "$WALLPAPER")" -u critical -t 3000
+            exit 1
+        fi
+        # keep the newest 40 frames
+        ls -1t "$HOME/.cache/wal/frames/"*.png 2>/dev/null | tail -n +41 | xargs -r rm -f ;;
+esac
+
 # rofi's left pane renders this symlink directly.
-mkdir -p "$HOME/.cache/wal"
-ln -sfn "$WALLPAPER" "$HOME/.cache/wal/current_wallpaper"
+ln -sfn "$THEME" "$HOME/.cache/wal/current_wallpaper"
 
 # rofi has no background-position, so it always anchors an image at the left
 # edge -- which on an ultrawide means you only ever see the far left of it.
@@ -70,12 +97,12 @@ ln -sfn "$WALLPAPER" "$HOME/.cache/wal/current_wallpaper"
 #
 # Runs alongside wal (it only needs the image). jpeg:size lets libjpeg decode
 # a huge JPEG straight at a fraction of its size instead of all of it.
-magick -define jpeg:size=1400x2060 "$WALLPAPER" -resize 700x1030^ -gravity center \
+magick -define jpeg:size=1400x2060 "$THEME" -resize 700x1030^ -gravity center \
     -extent 700x1030 "$HOME/.cache/wal/rofi-wallpaper.png" 2>/dev/null &
 
 # Regenerates ~/.cache/wal/{colors,colors-waybar.css,colors-rofi-dark.rasi,...}
 # -n skips setting the desktop wallpaper (we already did that ourselves).
-if ! wal -i "$WALLPAPER" -n -q; then
+if ! wal -i "$THEME" -n -q; then
     notify-send "pywal failed" "$(basename "$WALLPAPER")" -u critical -t 3000
     echo "wallpaper-sync: wal failed on $WALLPAPER" >&2
     exit 1
@@ -133,7 +160,15 @@ command -v pywalfox >/dev/null && timeout 5 pywalfox update >/dev/null 2>&1 9>&-
 
 # Vesktop's theme background becomes the new wallpaper. It restyles live from
 # its QuickCSS file, so nothing needs restarting.
-[ -x "$SCRIPTS/vesktop-wallpaper.sh" ] && "$SCRIPTS/vesktop-wallpaper.sh" "$WALLPAPER" &
+[ -x "$SCRIPTS/vesktop-wallpaper.sh" ] && "$SCRIPTS/vesktop-wallpaper.sh" "$THEME" &
+
+# Firefox's New Tab / Home page background. Firefox only loads it at startup,
+# so a running Firefox shows it from its next start.
+[ -x "$SCRIPTS/firefox-wallpaper.sh" ] && "$SCRIPTS/firefox-wallpaper.sh" "$THEME" &
+
+# Spotify's Dribbblish colours, when they follow the wallpaper (SUPER+SHIFT+ALT+W).
+# Live: the theme's extension polls for it.
+[ -x "$SCRIPTS/spotify-theme-wallpaper.sh" ] && "$SCRIPTS/spotify-theme-wallpaper.sh" sync "$THEME" &
 
 # waybar reads its CSS only at startup, so it has to be restarted.
 "$SCRIPTS/waybar-restart.sh" &
