@@ -9,6 +9,7 @@ child when it is stale.
   colors                 hyprlang colour variables, sourced by hyprlock.conf
   date                   "Wednesday 24 December"
   jpdate                 the same in kanji, in Japanese mode
+  bardate                the kanji date for Waybar, coloured
   weather temp|desc|day N
   todo                   ~/.config/hypr/lockscreen/todo.txt
   agenda                 iCal feeds in calendars.txt + agenda.txt
@@ -61,7 +62,8 @@ def palette():
         h, s = 0.42, 0.5
     accent = colorsys.hls_to_rgb(h, 0.82, min(max(s, 0.4), 0.6))
     text = colorsys.hls_to_rgb(h, 0.93, 0.25)
-    return {"accent": _hex(accent), "text": _hex(text)}
+    bright = colorsys.hls_to_rgb(h, 0.77, 0.95 if s > 0.12 else 0.3)    # greys stay calm
+    return {"accent": _hex(accent), "text": _hex(text), "bright": _hex(bright)}
 
 
 def _current_image():
@@ -360,17 +362,27 @@ def cmd_date():
     print(dt.datetime.now().strftime("%A %-d %B"))
 
 
+def jp_date(gap):
+    """十二月二十六日 土曜日"""
+    def kanji(n):
+        tens, ones = divmod(n, 10)
+        return ("" if tens < 1 else "十" if tens == 1 else "二三"[tens - 2] + "十") + ("〇一二三四五六七八九"[ones] if ones else "")
+    now = dt.datetime.now()
+    return f"{kanji(now.month)}月{kanji(now.day)}日{gap}{'月火水木金土日'[now.weekday()]}曜日"
+
+
+def cmd_bardate():
+    """The date in Waybar's Japanese mode, in the palette's strongest hue."""
+    print(f"<span color='{P['bright']}'>{jp_date(' ')}</span>")
+
+
 def cmd_jpdate():
     """十二月二十六日　土曜日, in Japanese mode (hypr/jp/jp.sh); else nothing."""
     state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
     if not os.path.exists(os.path.join(state, "jp-mode")):
         print(" ")
         return
-    def kanji(n):
-        tens, ones = divmod(n, 10)
-        return ("" if tens < 1 else "十" if tens == 1 else "二三"[tens - 2] + "十") + ("〇一二三四五六七八九"[ones] if ones else "")
-    now = dt.datetime.now()
-    print(f"<span weight='medium'>{kanji(now.month)}月{kanji(now.day)}日　{'月火水木金土日'[now.weekday()]}曜日</span>")
+    print(f"<span weight='medium'>{jp_date('　')}</span>")
 
 
 def cmd_weather(part, *rest):
@@ -879,6 +891,8 @@ def main(argv):
             cmd_date()
         elif cmd == "jpdate":
             cmd_jpdate()
+        elif cmd == "bardate":
+            cmd_bardate()
         elif cmd == "weather":
             cmd_weather(*(args or ["temp"]))
         elif cmd == "todo":

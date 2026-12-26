@@ -32,7 +32,7 @@
     "format-muted": "󰝟  消音 muted"
   },
   "custom/jpdate": {
-    "exec": "~/.config/hypr/jp/date.sh",
+    "exec": "python3 ~/.config/hypr/lockscreen/lockdata.py bardate",
     "interval": 60,
     "tooltip": false
   }
