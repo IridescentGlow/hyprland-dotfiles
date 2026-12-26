@@ -37,16 +37,5 @@ hl.on("hyprland.start", function()
     ---- AFTERTHOUGHT PROGRAMS ----
     -- hl.exec_cmd("swaync")
     -- hl.exec_cmd("zeditor", { workspace = "3 silent" })
-    hl.exec_cmd("picom")
     hl.exec_cmd("hyprsunset")
-    hl.exec_cmd("notify-send 'Lua event works'")
-
-    ---- TERMINAL TEXT-SCRAMBLE EFFECT ----
-    -- Watches Hyprland events and plays the scramble overlay on kitty
-    -- windows. It refuses to start a second copy (pidfile guard), so this
-    -- is safe across config reloads. Status/diagnosis:
-    --   ~/.config/hypr/scripts/term-scramble-status.sh
-    -- Turn it off:
-    --   ~/.config/hypr/scripts/term-scramble-disable.sh
-    hl.exec_cmd("/home/Luminara/.config/hypr/scripts/term-scramble-listener.sh")
 end)

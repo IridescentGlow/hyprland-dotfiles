@@ -493,7 +493,7 @@ index 08b1356..36736b4 100644
 +    outColor = draw(vec2(p.x, boxSize.y - p.y), boxSize) * alpha;
 +})#";
 diff --git a/src/renderer/widgets/Background.cpp b/src/renderer/widgets/Background.cpp
-index 3b921e7..8b4e118 100644
+index 3b921e7..f635546 100644
 --- a/src/renderer/widgets/Background.cpp
 +++ b/src/renderer/widgets/Background.cpp
 @@ -11,11 +11,20 @@
@@ -559,7 +559,7 @@ index 3b921e7..8b4e118 100644
      updatePrimaryAsset();
      updatePendingAsset();
      updateScAsset();
-@@ -344,3 +364,232 @@ void CBackground::onReloadTimerUpdate() {
+@@ -344,3 +364,239 @@ void CBackground::onReloadTimerUpdate() {
      AWP<IWidget> widget(m_self);
      g_asyncResourceManager->requestImage(path, m_imageRevision, widget);
  }
@@ -634,6 +634,13 @@ index 3b921e7..8b4e118 100644
 +    const std::string VF    = std::format("fps={},scale={}:{}:force_original_aspect_ratio=increase:flags={},crop={}:{},format={}", fps, W, H, FLAGS, W, H, PIX);
 +
 +    std::vector<std::string> args = {FFMPEG, "-v", "error", "-nostdin", "-stream_loop", "-1", "-i", file, "-an", "-sn", "-vf", VF, "-f", "rawvideo", "-pix_fmt", PIX, "-"};
++    // Decode and scale on the GPU instead. lockscreen.sh sets this to a render
++    // node only once it has seen this very file play that way.
++    if (const char* NODE = getenv("HYPRLOCK_VAAPI"); NODE && *NODE && videoNV12) {
++        const std::string GPUVF = std::format("fps={},scale_vaapi=w={}:h={}:force_original_aspect_ratio=increase:format=nv12,hwdownload,format=nv12,crop={}:{}", fps, W, H, W, H);
++        args = {FFMPEG, "-v", "error", "-nostdin", "-hwaccel", "vaapi", "-hwaccel_device", NODE, "-hwaccel_output_format", "vaapi", "-stream_loop", "-1",
++                "-i", file, "-an", "-sn", "-vf", GPUVF, "-f", "rawvideo", "-pix_fmt", "nv12", "-"};
++    }
 +    std::vector<char*>       argv;
 +    for (auto& a : args)
 +        argv.push_back(a.data());

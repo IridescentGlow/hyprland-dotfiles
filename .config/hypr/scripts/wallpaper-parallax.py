@@ -31,7 +31,8 @@ moving layer. GIFs keep their native size and are scaled up with nearest-
 neighbour (pixel art stays crisp); videos are scaled to the screen by ffmpeg
 -- on the Intel GPU through VA-API when intel-media-driver is installed --
 and handed over as NV12 (BT.709), a third of the bytes of RGB. Decoding
-stops once another wallpaper has wiped over it.
+stops once another wallpaper has wiped over it, and pauses while a
+fullscreen window hides it on every monitor.
 
 Moving the pointer over the wallpaper pushes it around like a thick liquid,
 which then settles (a small fluid simulation on the GPU, liquid-wallpaper/).
@@ -94,8 +95,10 @@ import ctypes
 ctypes.CDLL("libgtk4-layer-shell.so.0")
 
 import atexit
+import fcntl
 import glob
 import hashlib
+import itertools
 import json
 import math
 import signal
@@ -281,6 +284,19 @@ def active_workspace_per_monitor():
     return out
 
 
+def hidden_by_fullscreen():
+    """True when every monitor shows a fullscreen window (not a maximised one,
+    which leaves the bar and gaps): nothing of the wallpaper is visible then."""
+    try:
+        shown = {(m.get("specialWorkspace") or {}).get("id") or m["activeWorkspace"]["id"]
+                 for m in json.loads(hypr_query("j/monitors") or "[]")}
+        full = {c["workspace"]["id"] for c in json.loads(hypr_query("j/clients") or "[]")
+                if int(c.get("fullscreen") or 0) >= 2}
+    except (ValueError, KeyError, TypeError):
+        return False
+    return bool(shown) and shown <= full
+
+
 # ------------------------------------------------------------ liquid warp ----
 
 def load_liquid():
@@ -387,14 +403,14 @@ class LiquidArea:
         """The layer's GL texture, filled again if its picture changed."""
         entry = self._textures.get(id(layer))
         animated = isinstance(layer, AnimatedSource)
-        shown = layer.texture if animated else layer
+        shown = layer.serial if animated else layer
         if entry is None:
             kind = (1 if layer.video else 2) if animated else 0
             entry = self._textures[id(layer)] = [layer, (ctypes.c_uint * 2)(), kind, None]
-        if entry[3] is shown:
+        if entry[3] == shown:
             return entry
         if animated:
-            data, stride = layer.frame, layer.w if layer.video else layer.w * 4
+            data, stride = (ctypes.c_char * len(layer.frame)).from_buffer(layer.frame), layer.w if layer.video else layer.w * 4
         else:
             down = Gdk.TextureDownloader.new(shown)
             down.set_format(Gdk.MemoryFormat.R8G8B8A8_PREMULTIPLIED)
@@ -436,7 +452,7 @@ class LiquidArea:
         for scene, x0, x1 in s.visible_scenes(width):
             for layer, shift in scene:
                 live.add(id(layer))
-                if isinstance(layer, AnimatedSource) and layer.texture is None:
+                if isinstance(layer, AnimatedSource) and layer.frame is None:
                     continue              # first frame not decoded yet
                 rect = s._draw_rect(layer, shift, width, height)
                 if rect is None:
@@ -863,9 +879,10 @@ _VAAPI = None
 
 def vaapi_device():
     """The Intel GPU's render node if ffmpeg can decode on it through VA-API
-    (needs intel-media-driver), else None. Probed once."""
+    (needs intel-media-driver), else None. Asked again for each video until
+    it works, so installing the driver needs no restart."""
     global _VAAPI
-    if _VAAPI is None:
+    if not _VAAPI:
         _VAAPI = ""
         for node in sorted(glob.glob("/sys/class/drm/renderD*")):
             try:
@@ -913,8 +930,9 @@ class AnimatedSource:
     def __init__(self, path, box_h, on_frame):
         self.path = path
         self._on_frame = on_frame
-        self.texture = None
-        self.frame = None         # the same picture, as raw bytes
+        self.frame = None         # the picture shown, as raw bytes
+        self.serial = 0           # goes up with every new picture
+        self._texture = (0, None)
         self.pan_zoom_cap = CONFIG["anim_max_zoom"]
         src_w, src_h, src_fps = probe(path)
         self.video = is_video(path)
@@ -931,12 +949,12 @@ class AnimatedSource:
             self.frame_bytes = self.w * self.h * 4
             self.filter = Gsk.ScalingFilter.NEAREST
         self._pending = None
-        self._last = None
         self._want = threading.Event()
         self._lock = threading.Lock()
         self._proc = None
         self._tick_id = None
         self._stopped = False
+        self.paused = False       # nothing shows it: keep the frame, decode no more
         if self.video:
             p = Gdk.CicpParams.new()
             # BT.709 matrix, limited range, shown with the sRGB curve: what
@@ -946,6 +964,14 @@ class AnimatedSource:
             p.set_matrix_coefficients(1)
             p.set_range(Gdk.CicpRange.NARROW)
             self._color_state = p.build_color_state()
+
+    @property
+    def texture(self):
+        """The frame as a GdkTexture; made only when asked for (the liquid
+        renderer uploads `frame` itself)."""
+        if self._texture[0] != self.serial:
+            self._texture = (self.serial, self._make_texture(bytes(self.frame)))
+        return self._texture[1]
 
     def get_width(self):
         return self.w
@@ -983,12 +1009,18 @@ class AnimatedSource:
 
     def _reader(self):
         pipe = self._proc.stdout
+        try:                                 # 1 MiB instead of 64 KiB: 16x fewer wake-ups
+            fcntl.fcntl(pipe, fcntl.F_SETPIPE_SZ, 1 << 20)
+        except OSError:
+            pass
+        # Three buffers in turn: one shown, one waiting, one being filled.
+        buffers = itertools.cycle([bytearray(self.frame_bytes) for _ in range(3)])
         while not self._stopped:
             self._want.wait()
             self._want.clear()
             if self._stopped:
                 break
-            buf = bytearray(self.frame_bytes)
+            buf = next(buffers)
             view, got = memoryview(buf), 0
             while got < self.frame_bytes:
                 n = pipe.readinto(view[got:])
@@ -998,18 +1030,20 @@ class AnimatedSource:
                     return
                 got += n
             with self._lock:
-                self._pending = bytes(buf)
+                self._pending = buf
 
     def _tick(self):
         if self._stopped:
             return GLib.SOURCE_REMOVE
+        if self.paused:                      # ffmpeg waits on the full pipe
+            return GLib.SOURCE_CONTINUE
         with self._lock:
             data, self._pending = self._pending, None
         if data is not None:
             self._want.set()                 # fetch the next one meanwhile
-            if data != self._last:           # GIFs repeat frames at our fps
-                self._last = self.frame = data
-                self.texture = self._make_texture(data)
+            if self.video or data != self.frame:   # GIFs repeat frames at our fps
+                self.frame = data
+                self.serial += 1
                 self._on_frame()
         return GLib.SOURCE_CONTINUE
 
@@ -1123,6 +1157,7 @@ class TextureLoader:
         self._cache = {}
         self._scenes = {}
         self._animations = {}     # path -> (AnimatedSource, its scene tuple)
+        self.paused = False
         self.on_frame = lambda: None
 
     def load_scene(self, path, target_w, target_h):
@@ -1139,6 +1174,7 @@ class TextureLoader:
                 except Exception as exc:
                     log("cannot play", path, exc)
                     return None
+                source.paused = self.paused and bool(self._animations)
                 source.start()
                 self._animations[path] = (source, ((source, 1.0),))
             return self._animations[path][1]
@@ -1168,6 +1204,12 @@ class TextureLoader:
             self._scenes.pop(next(iter(self._scenes)))
         self._scenes[key] = scene
         return scene
+
+    def pause_animations(self, paused):
+        if paused != self.paused:
+            self.paused = paused
+            for source, _ in self._animations.values():
+                source.paused = paused
 
     def stop_animations(self, keep=None):
         """Stop decoding every animation except `keep` (a path)."""
@@ -1258,6 +1300,7 @@ class ParallaxApp:
         self.event_stream = None
         self.control_service = None
         self.control_path = None
+        self._hidden_check = None
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -1295,6 +1338,7 @@ class ParallaxApp:
 
         self.connect_events()
         self.refresh_workspaces(animate=False)
+        self.check_hidden()
 
     def initial_image(self):
         try:
@@ -1429,8 +1473,17 @@ class ParallaxApp:
             "monitorremoved",
         ):
             self.refresh_workspaces()
+        if name in ("fullscreen", "workspace", "focusedmon", "closewindow", "movewindow",
+                    "monitoradded", "monitorremoved") and not self._hidden_check:
+            # a moment later: some of these are sent before the change is made
+            self._hidden_check = GLib.timeout_add(200, self.check_hidden)
 
         self._read_event()
+
+    def check_hidden(self):
+        self._hidden_check = None
+        self.loader.pause_animations(hidden_by_fullscreen())
+        return GLib.SOURCE_REMOVE
 
     def refresh_workspaces(self, animate=True):
         mapping = active_workspace_per_monitor()
