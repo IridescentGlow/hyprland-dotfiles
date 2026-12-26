@@ -370,7 +370,7 @@ def cmd_jpdate():
         tens, ones = divmod(n, 10)
         return ("" if tens < 1 else "十" if tens == 1 else "二三"[tens - 2] + "十") + ("〇一二三四五六七八九"[ones] if ones else "")
     now = dt.datetime.now()
-    print(f"{kanji(now.month)}月{kanji(now.day)}日　{'月火水木金土日'[now.weekday()]}曜日")
+    print(f"<span weight='medium'>{kanji(now.month)}月{kanji(now.day)}日　{'月火水木金土日'[now.weekday()]}曜日</span>")
 
 
 def cmd_weather(part, *rest):

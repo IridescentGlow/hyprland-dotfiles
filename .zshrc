@@ -82,6 +82,7 @@ plugins=(git)
 source $ZSH/oh-my-zsh.sh
 # `splash [scene]` (see `splash list`): animated fastfetch, prompt stays usable
 source ~/.config/fastfetch/splash/splash.zsh
+export NEWT_COLORS_FILE=~/.config/newt/colors   # nmtui & co: no blue backdrop
 source ~/.config/hypr/jp/prompt.zsh   # Japanese mode (SUPER+ALT+J): weekday kanji in the prompt
 source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
 source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh

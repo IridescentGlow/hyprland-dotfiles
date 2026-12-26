@@ -38,6 +38,7 @@
 
   "hyprland/workspaces": {
     "format": "{icon}",
+    "format-icons": { "default": "", "active": "", "urgent": "" },
     "persistent-workspaces": { "*": 5 },
     "show-special": false,
     "all-outputs": true,
@@ -157,7 +158,7 @@
     "tooltip-format-wifi": "{essid}  {signalStrength}%\n  {bandwidthUpBytes}   {bandwidthDownBytes}\n{ipaddr}",
     "tooltip-format-ethernet": "{ifname}\n{ipaddr}",
     "tooltip-format-disconnected": "Disconnected",
-    "on-click": "kitty --title nmtui nmtui"
+    "on-click": "~/.config/hypr/scripts/nmtui.sh"
   },
   "bluetooth": {
     "format": "󰂯",

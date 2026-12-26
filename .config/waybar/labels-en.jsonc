@@ -4,13 +4,6 @@
     "group/media",
     "clock"
   ],
-  "hyprland/workspaces": {
-    "format-icons": {
-      "default": "",
-      "active": "",
-      "urgent": ""
-    }
-  },
   "hyprland/window": {
     "rewrite": {
       "(.*) — Mozilla Firefox": "󰈹  $1",

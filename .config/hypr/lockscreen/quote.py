@@ -20,9 +20,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "hyprlock")
-FONT = os.path.expanduser("~/.local/share/fonts/japanese/DelaGothicOne-Regular.ttf")
-FALLBACK = "/usr/share/fonts/noto-cjk/NotoSansCJK-Black.ttc"   # its first face is the Japanese one
-SMALL = "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc"
+JA = "/usr/share/fonts/noto-cjk/NotoSansCJK-Medium.ttc"        # its first face is the Japanese one
+EN = "/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf"       # variable; the lock screen's own family
+EN_WEIGHT, EN_NOTE = 500, 400
+SHADOW, SPREAD = 0.2, 3   # opacity and blur of the shadow behind the text
 
 COLUMN = 300              # the cards' width; the quotes sit in the same columns
 # The free space between the cards (hyprlock.conf), from the top and bottom
@@ -57,12 +58,14 @@ def colors():
     return text, found.get("accent", text), found.get("shadow", (10, 14, 30))
 
 
-def font(size, small=False):
-    """Dela Gothic One; Noto Sans JP for the credits, where Dela's thick
-    strokes would fill in."""
+def font(size, weight=None):
+    """The Japanese face, or with a weight the English one."""
     from PIL import ImageFont
-    path = SMALL if small else FONT if os.path.exists(FONT) else FALLBACK
-    return ImageFont.truetype(path, size, layout_engine=ImageFont.Layout.RAQM)
+    f = ImageFont.truetype(EN if weight else JA, size, layout_engine=ImageFont.Layout.RAQM)
+    if weight:
+        f.set_variation_by_axes([weight if a["name"] in (b"Weight", "Weight") else
+                                 min(max(size, a["minimum"]), a["maximum"]) for a in f.get_variation_axes()])
+    return f
 
 
 def columns(text, per):
@@ -83,14 +86,14 @@ def columns(text, per):
 
 
 def finish(layer, path):
-    """Colour text over a soft shadow in a deep shade of the wallpaper's hue."""
+    """Colour text over a faint shadow in a deep shade of the wallpaper's hue."""
     from PIL import Image, ImageFilter
     text, accent, shade = colors()
     blank = Image.new("RGBA", layer["main"].size, (0, 0, 0, 0))
     both = Image.new("L", layer["main"].size, 0)
     both.paste(255, mask=layer["main"])
     both.paste(255, mask=layer["note"])
-    dark = both.filter(ImageFilter.GaussianBlur(5)).point(lambda v: min(150, int(v * 1.1)))
+    dark = both.filter(ImageFilter.GaussianBlur(SPREAD)).point(lambda v: int(v * SHADOW))
     blank.paste((*shade, 255), mask=dark)
     out = Image.new("RGBA", blank.size, (0, 0, 0, 0))
     out = Image.alpha_composite(out, blank)
@@ -108,11 +111,11 @@ def draw_left(q, size, path, fits=True):
     main, note = Image.new("L", size, 0), Image.new("L", size, 0)
     if fits:
         credit = "　".join(x for x in (q["by"][0], f"『{q['from'][0]}』" if q["by"][0] else q["from"][0]) if x)
-        for px in range(52, 17, -2):
+        for px in range(46, 17, -2):
             f = font(px)
             step = round(px * 1.42)
             cols = columns(q["ja"], max(2, int((h - 8) / (px * 1.02))))
-            small = font(15, small=True)
+            small = font(15)
             note_len = small.getlength(credit, direction="ttb")
             wide = len(cols) * step + 34
             if wide <= w - 8 and all(f.getlength(c, direction="ttb") <= h - 8 for c in cols):
@@ -125,7 +128,7 @@ def draw_left(q, size, path, fits=True):
             d.text((x, top), c, fill=255, font=f, anchor="mt", direction="ttb", language="ja")
             x -= step
         while small.getlength(credit, direction="ttb") > h - 8 and small.size > 9:
-            small = font(small.size - 1, small=True)
+            small = font(small.size - 1)
         x = (w - wide) / 2 + 12
         n.text((x, top + total - small.getlength(credit, direction="ttb")), credit, fill=225, font=small,
                anchor="mt", direction="ttb", language="ja")
@@ -149,13 +152,13 @@ def draw_right(q, size, path, fits=True):
     w, h = size
     main, note = Image.new("L", size, 0), Image.new("L", size, 0)
     if fits:
-        for px in range(34, 13, -1):
-            f = font(px)
+        for px in range(30, 13, -1):
+            f = font(px, EN_WEIGHT)
             lines = wrap(q["en"], f, w - 12)
             tall = len(lines) * px * 1.32
             if tall + 60 <= h - 8 and all(f.getlength(l) <= w - 12 for l in lines):
                 break
-        small = font(13, small=True)
+        small = font(13, EN_NOTE)
         notes = [t for t in (q["by"][1], q["from"][1]) if t]
         total = tall + 18 + len(notes) * 20
         y = (h - total) / 2
@@ -185,7 +188,7 @@ def state():
 
 def draw(height):
     q, p = today(), paths()
-    want = {"day": dt.date.today().isoformat(), "height": height, "quote": q, "colors": [list(c) for c in colors()], "v": 2}
+    want = {"day": dt.date.today().isoformat(), "height": height, "quote": q, "colors": [list(c) for c in colors()], "v": 3}
     if state() == want and all(os.path.exists(x) for x in p.values()):
         return
     # At least COLUMN tall: hyprlock's `size` is the shorter side. On a screen

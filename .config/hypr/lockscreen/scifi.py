@@ -28,7 +28,7 @@ JP = os.path.exists(os.path.join(os.environ.get("XDG_STATE_HOME") or f"{HOME}/.l
 
 def jp(word, text):
     """`word` in front of `text` in Japanese mode (hypr/jp/jp.sh)."""
-    return f"<span font_family='Noto Sans CJK JP' weight='heavy'>{word}</span>  {text}" if JP else text
+    return f"<span font_family='Noto Sans CJK JP' weight='medium'>{word}</span>  {text}" if JP else text
 
 
 def read(path, default=""):

@@ -150,6 +150,7 @@ hl.layer_rule({
 hl.layer_rule({
     match = { namespace = "^waybar$" },
     blur = true,
+    blur_popups = true,   -- its tooltips, while the liquid glass is off
     ignore_alpha = 0.058
 })
 

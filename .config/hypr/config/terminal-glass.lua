@@ -48,11 +48,19 @@ if hg then
         -- their own glass edge (contour), cut where their 6 % backgrounds are:
         -- the cutoff the ignore_alpha blur rules in aesthetics.lua use. Glass
         -- replaces Hyprland's blur there while on. Only the listed namespaces
-        -- get it, so Waybar keeps its own blur (add hg.layer("waybar") for glass).
+        -- get it.
         layers = { enabled = false, mask_mode = "contour", mask_threshold = 0.04 },
     })
     hg.layer("swaync-control-center")
     hg.layer("swaync-notification-window")
+    -- Waybar's islands, and the tooltips that open when you hover them. Edges in
+    -- px: the islands are 32 px tall, the tooltips any size.
+    -- refraction_strength 1.0 pulls the edge's picture from 50 px further in. Keep
+    -- it at 0.6 or less here: past that the lower edges read from above the top
+    -- of the screen, which is black.
+    hg.preset("bar",     { inherits = "pomme", blur_strength = 0.6, edge_thickness_px = 5, refraction_strength = 0.5, refraction_flow = 0.0, refraction_spread = 0.0 })
+    hg.preset("tooltip", { inherits = "pomme", blur_strength = 0.9, edge_thickness_px = 10, refraction_strength = 0.6, refraction_flow = 0.0, refraction_spread = 0.0 })
+    hg.layer("waybar", { preset = "bar", mask_threshold = 0.02, mask_feather = 0.05, popups = { enabled = true, preset = "tooltip", mask_mode = "contour", mask_threshold = 0.1 } })
     -- Rofi's layer is the whole screen, so contour here too: the glass takes the
     -- outline of what rofi draws. Its picture is opaque, so it shows only in the
     -- apps panel, whose own background thins out (rofi/generate_transparency.sh).

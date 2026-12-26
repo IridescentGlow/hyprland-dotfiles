@@ -62,6 +62,8 @@ The whole workspace-1 dashboard (see below) re-themes automatically with whateve
 Using the **Nova-dark** theme/colors from the [HyprNova](https://github.com/JaKooLit) dotfiles collection, with pywal-driven colors layered in via `colors-waybar.css`.
 
 - `SUPER + B` — toggle waybar on/off (also adjusts swaync's control-center margin/height to compensate for the reserved space, see below)
+- Clicking the network icon opens `nmtui` as a floating dialog without its blue backdrop (`hypr/scripts/nmtui.sh`, colours in `newt/colors`).
+- `style.css` isn't in this repo. For the glass islands and tooltips, give yours thin backgrounds.
 
 ---
 
@@ -114,7 +116,7 @@ Live, reload-free toggles using `hyprctl eval` (required instead of the legacy `
 
 ## Liquid-Glass Terminals
 
-Apple-style liquid glass on kitty (and, with the same toggle, swaync and Rofi's apps panel), from the [HyprGlass](https://github.com/hyprnux/hyprglass) plugin (`pomme` preset), plus a local patch that adds a **chroma rim**: the glass bends the backdrop harder toward the edges (and broadly across the pane), and that bend splits into a red fringe, a dimmer green one and a faint blue one, brightest under an arc that circles each terminal.
+Apple-style liquid glass on kitty (and, with the same toggle, swaync, Rofi's apps panel, and Waybar's islands and tooltips), from the [HyprGlass](https://github.com/hyprnux/hyprglass) plugin (`pomme` preset), plus a local patch that adds a **chroma rim**: the glass bends the backdrop harder toward the edges (and broadly across the pane), and that bend splits into a red fringe, a dimmer green one and a faint blue one, brightest under an arc that circles each terminal.
 
 | Bind | Effect |
 |---|---|
@@ -144,11 +146,10 @@ A glass dashboard on a patched `hyprlock`: weather, now playing with a live visu
 
 ## Japanese Mode
 
-`SUPER + ALT + J` (`hypr/jp/jp.sh`) puts bold Japanese next to the English in Waybar (kanji workspaces, date), Rofi, swaync, wlogout, the wallpaper switcher, the lock screen, the splash, `fastfetch` and the prompt, plus Vesktop and Firefox's new tab.
+`SUPER + ALT + J` (`hypr/jp/jp.sh`) puts bold Japanese next to the English in Waybar (labels and the date), Rofi, swaync, wlogout, the wallpaper switcher, the lock screen, the splash, `fastfetch` and the prompt, plus Vesktop and Firefox's new tab.
 
-- **Needs:** [Dela Gothic One](https://fonts.google.com/specimen/Dela+Gothic+One) for the large text and `noto-fonts-cjk` for the small.
+- **Needs:** [Dela Gothic One](https://fonts.google.com/specimen/Dela+Gothic+One) for the large text and `noto-fonts-cjk` for the small and the lock screen.
 - **Change the words:** edit the `labels-jp.*`, `layout-jp` and `config-jp.jsonc` files, or `jp/css.py` for Vesktop and Firefox, then run `jp.sh apply`.
-- **Waybar:** `style.css` isn't in this repo. For the kanji workspaces, add `@import 'labels.css';` at the top of yours.
 - **Prompt:** with Powerlevel10k, put `${_jp_day}` in a segment to show the weekday kanji.
 
 ---

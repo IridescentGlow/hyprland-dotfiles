@@ -50,3 +50,18 @@ hl.window_rule({
     center = true,
     size   = "900 600",
 })
+
+-- nmtui (scripts/nmtui.sh): the window is invisible, only the dialog shows.
+hl.window_rule({
+    name        = "nmtui-dialog",
+    match       = { class = "^nmtui$" },
+
+    float       = true,
+    center      = true,
+    size        = "760 640",
+    border_size = 0,
+    rounding    = 0,
+    no_blur     = true,
+    no_shadow   = true,
+    opacity     = "1.0 1.0",
+})

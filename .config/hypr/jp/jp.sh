@@ -21,7 +21,6 @@ MARK="$STATE/jp-mode"
 apply() {
     local m=en; [ -e "$MARK" ] && m=jp
     ln -sfn "labels-$m.jsonc" "$CONF/waybar/labels.jsonc"
-    ln -sfn "labels-$m.css"   "$CONF/waybar/labels.css"
     ln -sfn "labels-$m.rasi"  "$CONF/rofi/labels.rasi"
     ln -sfn "layout-$m"       "$CONF/wlogout/layout"
     ln -sfn "config-$m.jsonc" "$CONF/fastfetch/config.jsonc"
