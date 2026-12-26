@@ -1,6 +1,6 @@
 * {
     font-size: 11px;
-    font-family: "Roboto", "Geist", "Noto Sans";
+    font-family: "Roboto", "Geist", "Noto Sans", "Noto Sans CJK JP Black";
     transition: 100ms;
     box-shadow: unset;
 }
@@ -213,7 +213,7 @@
     .notification
     .notification-content
     .summary {
-    font-family: "Gabarito", "Lexend", sans-serif;
+    font-family: "Gabarito", "Lexend", "Noto Sans CJK JP Black", sans-serif;
     font-size: 0.9909rem;
     font-weight: 500;
 }
@@ -249,7 +249,7 @@
     .notification
     .notification-content
     .body {
-    font-family: "Noto Sans", sans-serif;
+    font-family: "Noto Sans", "Noto Sans CJK JP Black", sans-serif;
     font-size: 0.8891rem;
     font-weight: 400;
     margin-top: 0.31rem;
@@ -318,7 +318,7 @@
 }
 
 .widget-title label {
-    font-family: "Gabarito", "Lexend", sans-serif;
+    font-family: "Gabarito", "Lexend", "Noto Sans CJK JP Black", sans-serif;
     font-size: 1.364rem;
     color: #e4e1e6;
     margin-left: 0.941rem;
@@ -334,7 +334,7 @@
 }
 
 .widget-title button label {
-    font-family: "Gabarito", sans-serif;
+    font-family: "Gabarito", "Noto Sans CJK JP Black", sans-serif;
     font-size: 1.0409rem;
     color: #e4e1e6;
     margin-right: 0.841rem;

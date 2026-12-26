@@ -14,6 +14,7 @@ My personal Hyprland rice — Lua-based config, wallpaper/color sync, custom key
 - [Toggle Scripts](#toggle-scripts)
 - [Liquid-Glass Terminals](#liquid-glass-terminals)
 - [Lock Screen](#lock-screen)
+- [Japanese Mode](#japanese-mode)
 - [Animated & Liquid Wallpapers](#animated--liquid-wallpapers)
 - [Window Rules & Transparency](#window-rules--transparency)
 - [Terminal (kitty) Tricks](#terminal-kitty-tricks)
@@ -137,12 +138,26 @@ A glass dashboard on a patched `hyprlock`: weather, now playing with a live visu
 - **Install:** `~/.config/hypr/scripts/hyprlock-build.sh` builds hyprlock with `hyprlock-glass-video.patch` into `~/.local/lib/hyprlock`. Without it, `lockscreen.sh` falls back to the stock hyprlock.
 - **Needs:** Adwaita Sans, `playerctl`, `cava`, `jq`, `python-pillow`, and a logged-in `gh` for the GitHub card.
 - **Swap the top-right card:** set `$fxcard` and `$fxtitle` in `hyprlock.conf` to one of `lockscreen/shaders/scifi/` and use the same name on the `scifi.py` line in `lockscreen.sh`.
+- **Quote of the day:** mostly anime, in vertical Japanese on the left and English on the right. Add your own to `lockscreen/quotes.json`; `lockscreen/quote.py show 7` prints the one a week from now.
+
+---
+
+## Japanese Mode
+
+`SUPER + ALT + J` (`hypr/jp/jp.sh`) puts bold Japanese next to the English in Waybar (kanji workspaces, date), Rofi, swaync, wlogout, the wallpaper switcher, the lock screen, the splash, `fastfetch` and the prompt, plus Vesktop and Firefox's new tab.
+
+- **Needs:** [Dela Gothic One](https://fonts.google.com/specimen/Dela+Gothic+One) for the large text and `noto-fonts-cjk` for the small.
+- **Change the words:** edit the `labels-jp.*`, `layout-jp` and `config-jp.jsonc` files, or `jp/css.py` for Vesktop and Firefox, then run `jp.sh apply`.
+- **Waybar:** `style.css` isn't in this repo. For the kanji workspaces, add `@import 'labels.css';` at the top of yours.
+- **Prompt:** with Powerlevel10k, put `${_jp_day}` in a segment to show the weekday kanji.
 
 ---
 
 ## Animated & Liquid Wallpapers
 
 `wallpaper-parallax.py` pans the wallpaper with workspaces and also plays GIFs, videos and layered scenes. Moving the cursor over the wallpaper bends it like liquid; build that part with `scripts/liquid-wallpaper/build.sh`. Firefox's new tab page (from its next start) follows the wallpaper too, and so can Spotify (`SUPER + SHIFT + ALT + W`).
+
+With a VA-API driver installed (`intel-media-driver` on Intel), videos decode on the GPU. They stop decoding while fullscreen windows cover every monitor.
 
 Waybar's cava bars are a small native module: build it with `~/.config/waybar/cava/build.sh`.
 

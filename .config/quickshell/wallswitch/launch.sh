@@ -76,5 +76,6 @@ CURRENT=$(head -n1 "${XDG_STATE_HOME:-$HOME/.local/state}/hypr-wallpaper-paralla
 
 WALLSWITCH_INDEX="$INDEX" \
 WALLSWITCH_CURRENT="$CURRENT" \
+WALLSWITCH_JP="$([ -e "${XDG_STATE_HOME:-$HOME/.local/state}/jp-mode" ] && echo 1)" \
 WALLSWITCH_MONITOR="$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name')" \
     exec qs -c "$CONFIG" -n -d

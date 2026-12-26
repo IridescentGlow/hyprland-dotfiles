@@ -12,15 +12,14 @@
   "margin-right": 10,
   "spacing": 8,
   "reload_style_on_change": true,
+  // Texts with a Japanese version: labels.jsonc links to labels-en or labels-jp
+  // (hypr/jp/jp.sh, SUPER+ALT+J). Anything set in this file wins over them.
+  "include": ["~/.config/waybar/labels.jsonc"],
 
   "modules-left": [
     "custom/launcher",
     "hyprland/workspaces",
     "hyprland/window"
-  ],
-  "modules-center": [
-    "group/media",
-    "clock"
   ],
   "modules-right": [
     "group/stats",
@@ -39,7 +38,6 @@
 
   "hyprland/workspaces": {
     "format": "{icon}",
-    "format-icons": { "default": "", "active": "", "urgent": "" },
     "persistent-workspaces": { "*": 5 },
     "show-special": false,
     "all-outputs": true,
@@ -51,13 +49,7 @@
   "hyprland/window": {
     "format": "{title}",
     "max-length": 42,
-    "separate-outputs": true,
-    "rewrite": {
-      "(.*) — Mozilla Firefox": "󰈹  $1",
-      "(.*) - zsh": "  $1",
-      "(.*) - kitty": "  $1",
-      "^$": "󰇄  Desktop"
-    }
+    "separate-outputs": true
   },
 
   // ── centre ──────────────────────────────────────────────────────────────
@@ -94,7 +86,6 @@
 
   "clock": {
     "interval": 1,
-    "format": "󰥔  {:%H:%M}",
     "format-alt": "󰃭  {:%A, %d %B %Y   %H:%M:%S}",
     "tooltip-format": "<tt><small>{calendar}</small></tt>",
     "calendar": {
@@ -133,12 +124,10 @@
 
   "cpu": {
     "interval": 2,
-    "format": "󰍛  {usage}%",
     "on-click": "kitty --title btop btop"
   },
   "memory": {
     "interval": 5,
-    "format": "󰾆  {used:0.1f}G",
     "tooltip-format": "{used:0.1f} GiB of {total:0.1f} GiB  ({percentage}%)",
     "on-click": "kitty --title btop btop"
   },
@@ -146,13 +135,11 @@
     "interval": 5,
     "hwmon-path": ["/sys/class/hwmon/hwmon1/temp1_input", "/sys/class/thermal/thermal_zone0/temp"],
     "critical-threshold": 85,
-    "format": "󰈸  {temperatureC}°",
     "format-critical": "󰸁  {temperatureC}°"
   },
   "disk": {
     "interval": 30,
     "path": "/",
-    "format": "󰋊  {percentage_used}%",
     "tooltip-format": "{used} used of {total} on {path}"
   },
 
@@ -192,7 +179,6 @@
   },
   "wireplumber": {
     "format": "{icon}  {volume}%",
-    "format-muted": "󰝟  muted",
     "format-icons": ["󰕿", "󰖀", "󰕾"],
     "scroll-step": 3,
     "max-volume": 100,

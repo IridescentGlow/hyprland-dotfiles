@@ -1,0 +1,54 @@
+// Waybar's texts, Japanese mode. See hypr/jp/jp.sh.
+{
+  "modules-center": [
+    "group/media",
+    "clock",
+    "custom/jpdate"
+  ],
+  "hyprland/workspaces": {
+    "format-icons": {
+      "1": "一",
+      "2": "二",
+      "3": "三",
+      "4": "四",
+      "5": "五",
+      "6": "六",
+      "7": "七",
+      "8": "八",
+      "9": "九",
+      "10": "十",
+      "default": "〇"
+    }
+  },
+  "hyprland/window": {
+    "rewrite": {
+      "(.*) — Mozilla Firefox": "󰈹  $1",
+      "(.*) - zsh": "  $1",
+      "(.*) - kitty": "  $1",
+      "^$": "󰇄  机上 Desktop"
+    }
+  },
+  "clock": {
+    "format": "󰥔  {:%H:%M}"
+  },
+  "cpu": {
+    "format": "󰍛  演算 {usage}%"
+  },
+  "memory": {
+    "format": "󰾆  記憶 {used:0.1f}G"
+  },
+  "temperature": {
+    "format": "󰈸  温度 {temperatureC}°"
+  },
+  "disk": {
+    "format": "󰋊  容量 {percentage_used}%"
+  },
+  "wireplumber": {
+    "format-muted": "󰝟  消音 muted"
+  },
+  "custom/jpdate": {
+    "exec": "~/.config/hypr/jp/date.sh",
+    "interval": 60,
+    "tooltip": false
+  }
+}

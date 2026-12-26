@@ -8,6 +8,7 @@ child when it is stale.
 
   colors                 hyprlang colour variables, sourced by hyprlock.conf
   date                   "Wednesday 24 December"
+  jpdate                 the same in kanji, in Japanese mode
   weather temp|desc|day N
   todo                   ~/.config/hypr/lockscreen/todo.txt
   agenda                 iCal feeds in calendars.txt + agenda.txt
@@ -357,6 +358,19 @@ def cmd_refresh(name):
 
 def cmd_date():
     print(dt.datetime.now().strftime("%A %-d %B"))
+
+
+def cmd_jpdate():
+    """十二月二十六日　土曜日, in Japanese mode (hypr/jp/jp.sh); else nothing."""
+    state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    if not os.path.exists(os.path.join(state, "jp-mode")):
+        print(" ")
+        return
+    def kanji(n):
+        tens, ones = divmod(n, 10)
+        return ("" if tens < 1 else "十" if tens == 1 else "二三"[tens - 2] + "十") + ("〇一二三四五六七八九"[ones] if ones else "")
+    now = dt.datetime.now()
+    print(f"{kanji(now.month)}月{kanji(now.day)}日　{'月火水木金土日'[now.weekday()]}曜日")
 
 
 def cmd_weather(part, *rest):
@@ -863,6 +877,8 @@ def main(argv):
             cmd_colors()
         elif cmd == "date":
             cmd_date()
+        elif cmd == "jpdate":
+            cmd_jpdate()
         elif cmd == "weather":
             cmd_weather(*(args or ["temp"]))
         elif cmd == "todo":

@@ -20,7 +20,7 @@ configuration {
     icon-theme:                 "Papirus";
     display-drun:               "";
     drun-display-format:        "{icon} {name}";
-    font:                       "Roboto Medium 9";
+    font:                       "Roboto Medium,Noto Sans CJK JP Black 9";
 }
 
 window {
@@ -68,7 +68,6 @@ inputbar {
 entry {
     background-color:   transparent;
     text-color:          @fg-col;
-    placeholder:         "Search...";
     placeholder-color:   @fg-muted;
 }
 
@@ -114,3 +113,6 @@ element selected {
     background-color:    @sel-col;
     text-color:           @fg-col;
 }
+
+/* Texts with a Japanese version (hypr/jp/jp.sh, SUPER+ALT+J) */
+@import "/home/Luminara/.config/rofi/labels.rasi"

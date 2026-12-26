@@ -48,7 +48,9 @@ function splash {
   # fastfetch runs from the shell, so it still reports zsh as the shell.
   # hud.jsonc is the splash's own sci-fi layout; plain `fastfetch` keeps config.jsonc.
   local -a geo
-  geo=(${=$(fastfetch -c ${_splash_py:h}/hud.jsonc --pipe false --logo none 2>/dev/null | python3 $_splash_py draw --scene $scene)}) || return
+  local hud=hud.jsonc
+  [[ -e ${XDG_STATE_HOME:-$HOME/.local/state}/jp-mode ]] && hud=hud-jp.jsonc   # SUPER+ALT+J
+  geo=(${=$(fastfetch -c ${_splash_py:h}/$hud --pipe false --logo none 2>/dev/null | python3 $_splash_py draw --scene $scene)}) || return
   # Too small to animate: what was drawn stays as a static splash.
   (( $#geo == 4 )) || return 0
   (( LINES >= geo[1] + $(_splash_prompt_lines) + 2 )) || return 0

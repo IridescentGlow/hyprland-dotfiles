@@ -1,0 +1,139 @@
+// The splash's info panel (splash.zsh pipes it to splash.py): the same facts as
+// config.jsonc, written to look like a dump from a terminal:
+// Nerd Font icons, dotted leaders, spaced-out section tags and a title in
+// Unicode's monospace letters. Plain `fastfetch` keeps config.jsonc.
+// This is hud.jsonc with the Japanese words added (splash.zsh picks it in
+// Japanese mode); change both.
+// Colours are terminal palette slots, so pywal recolours it:
+//   90 rails / dim   96 accent   97 values   37 keys   92 status
+// Keys are padded with spaces, never display.key.width: that aligns with a jump
+// to an absolute column, which would land inside the splash's logo.
+// Generated once by hand; edit freely.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "none"
+  },
+  "display": {
+    "separator": "",
+    "color": {
+      "keys": "96",
+      "output": "97"
+    },
+    "percent": {
+      "type": [
+        "bar",
+        "num"
+      ],
+      "color": {
+        "green": "96",
+        "yellow": "93",
+        "red": "91"
+      }
+    },
+    "bar": {
+      "char": {
+        "elapsed": "▰",
+        "total": "▱"
+      },
+      "border": {
+        "left": "",
+        "right": ""
+      },
+      "color": {
+        "elapsed": "default",
+        "total": "90"
+      },
+      "width": 12
+    },
+    "size": {
+      "maxPrefix": "GB",
+      "binaryPrefix": "iec",
+      "ndigits": 1
+    }
+  },
+  "modules": [
+    {
+      "type": "title",
+      "format": "{#1;96}󰣇  {#1;97}𝚕𝚞𝚖𝚒𝚗𝚊𝚛𝚊{#0;90} ⟨@⟩ {#1;97}𝚜𝚘𝚕𝚊𝚛𝚒𝚜𝚡"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}┌──{#96}[ {#1;97}基幹情報 sys.info{#0;96} ]{#0;90}───────────────────────────────"
+    },
+    {
+      "type": "os",
+      "key": "{#90}│ {#96}  {#1;97}基本 {#0;37}os {#0;90}········ ",
+      "format": "{#97}{pretty-name} {#90}{arch}"
+    },
+    {
+      "type": "host",
+      "key": "{#90}│ {#96}󰌢  {#1;97}機種 {#0;37}host {#0;90}······ ",
+      "format": "{#97}{name}"
+    },
+    {
+      "type": "kernel",
+      "key": "{#90}│ {#96}  {#1;97}核心 {#0;37}kernel {#0;90}···· ",
+      "format": "{#97}{release}"
+    },
+    {
+      "type": "uptime",
+      "key": "{#90}│ {#96}󰔛  {#1;97}稼働 {#0;37}uptime {#0;90}···· ",
+      "format": "{#97}{?days}{days}d {?}{hours}h {minutes}m"
+    },
+    {
+      "type": "packages",
+      "key": "{#90}│ {#96}󰏗  {#1;97}導入 {#0;37}pkgs {#0;90}······ ",
+      "format": "{#97}{all} {#90}// pacman"
+    },
+    {
+      "type": "shell",
+      "key": "{#90}│ {#96}  {#1;97}外殻 {#0;37}shell {#0;90}····· ",
+      "format": "{#97}{pretty-name} {#90}v{version}"
+    },
+    {
+      "type": "wm",
+      "key": "{#90}│ {#96}󰍹  {#1;97}画面 {#0;37}wm {#0;90}········ ",
+      "format": "{#97}{pretty-name} {#90}:: {protocol-name}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}├──{#96}[ {#1;97}演算中枢 hw.core{#0;96} ]{#0;90}────────────────────────────────"
+    },
+    {
+      "type": "cpu",
+      "key": "{#90}│ {#96}  {#1;97}演算 {#0;37}cpu {#0;90}······· ",
+      "format": "{#97}{name} {#90}[{cores-logical}T @ {freq-max}]"
+    },
+    {
+      "type": "gpu",
+      "key": "{#90}│ {#96}󰢮  {#1;97}描画 {#0;37}gpu {#0;90}······· ",
+      "format": "{#97}{name} {#90}[{type}]"
+    },
+    {
+      "type": "memory",
+      "key": "{#90}│ {#96}󰍛  {#1;97}記憶 {#0;37}mem {#0;90}······· ",
+      "format": "{percentage-bar} {#97}{percentage} {#90}{used} / {total}"
+    },
+    {
+      "type": "disk",
+      "key": "{#90}│ {#96}󰋊  {#1;97}容量 {#0;37}disk {#0;90}······ ",
+      "folders": "/",
+      "format": "{size-percentage-bar} {#97}{size-percentage} {#90}{size-used} / {size-total}"
+    },
+    {
+      "type": "battery",
+      "key": "{#90}│ {#96}󰁹  {#1;97}電池 {#0;37}pwr {#0;90}······· ",
+      "format": "{capacity-bar} {#97}{capacity} {#90}{status}"
+    },
+    {
+      "type": "custom",
+      "format": "{#90}└──{#96}[ {#1;97}終 eof{#0;96} ]{#0;90}──────────────────────────────────────────"
+    },
+    {
+      "type": "colors",
+      "symbol": "block",
+      "paddingLeft": 2
+    }
+  ]
+}

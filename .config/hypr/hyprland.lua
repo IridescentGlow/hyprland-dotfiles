@@ -216,6 +216,8 @@ hl.bind(mainMod .. " + ALT + W", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/sc
 hl.bind(mainMod .. " + SHIFT + ALT + W", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/spotify-theme-wallpaper.sh"))
 -- Liquid-glass terminals: on/off (see config/terminal-glass.lua)
 hl.bind(mainMod .. " + ALT + G", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/terminal-glass.sh"))
+-- Japanese text next to the English, everywhere (bar, rofi, lock screen, splash, ...)
+hl.bind(mainMod .. " + ALT + J", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/jp/jp.sh toggle"))
 -- ...and the glass's chroma rim (red/green/blue split circling the edges): on/off
 hl.bind(mainMod .. " + SHIFT + ALT + G", hl.dsp.exec_cmd("/home/Luminara/.config/hypr/scripts/terminal-glass.sh chroma"))
 hl.bind(mainMod .. " + ALT + N",

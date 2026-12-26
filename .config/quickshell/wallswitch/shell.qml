@@ -4,6 +4,7 @@
 //   WALLSWITCH_INDEX    TSV of "wallpaper<TAB>thumbnail"
 //   WALLSWITCH_CURRENT  the wallpaper currently set (preselected)
 //   WALLSWITCH_MONITOR  the monitor to open on
+//   WALLSWITCH_JP       1 in Japanese mode (hypr/jp/jp.sh): adds the heading
 //
 // Keys: ←/→ h/l a/d Tab · Home/End · Enter/Space apply · Esc/q close
 // Mouse: wheel to scroll, click a shard to focus it, click the focused one to
@@ -21,6 +22,8 @@ ShellRoot {
     readonly property string syncScript: Quickshell.env("HOME") + "/.config/hypr/scripts/wallpaper-sync.sh"
     readonly property string currentPath: Quickshell.env("WALLSWITCH_CURRENT") ?? ""
     readonly property string monitor: Quickshell.env("WALLSWITCH_MONITOR") ?? ""
+
+    readonly property bool jp: (Quickshell.env("WALLSWITCH_JP") ?? "") === "1"
 
     FileView {
         id: indexFile
@@ -436,6 +439,33 @@ ShellRoot {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: stage.step(chev.dir)
+                }
+            }
+
+            // ---- Japanese mode's heading: "wallpaper" -----------------------
+            Column {
+                visible: shell.jp
+                anchors.top: parent.top
+                anchors.topMargin: stage.height * 0.065
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: stage.height * 0.008
+                opacity: stage.intro * (stage.applying ? 0 : 1)
+                Behavior on opacity { NumberAnimation { duration: 300 } }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "壁紙"
+                    font.family: "Dela Gothic One"
+                    font.pixelSize: stage.height * 0.062
+                    font.letterSpacing: stage.height * 0.0074
+                    color: Qt.rgba(1, 1, 1, 0.94)
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "Wallpaper"
+                    font.family: "Adwaita Sans"
+                    font.pixelSize: stage.height * 0.0145
+                    font.weight: Font.Medium
+                    color: Qt.rgba(1, 1, 1, 0.7)
                 }
             }
 

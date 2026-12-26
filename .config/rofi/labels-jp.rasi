@@ -1,0 +1,13 @@
+entry { placeholder: "検索  Search..."; }
+
+/* 起動 ("launch"), on a dark strip so it reads on any wallpaper */
+wallpaperbox { orientation: vertical; children: [ "dummy", "textbox-jp" ]; }
+textbox-jp {
+    expand:            false;
+    content:           "起動";
+    font:              "Dela Gothic One 34";
+    padding:           10px 22px 14px 22px;
+    text-color:        #fffffff2;
+    background-color:  #0000008c;
+}
+dummy { background-color: transparent; }

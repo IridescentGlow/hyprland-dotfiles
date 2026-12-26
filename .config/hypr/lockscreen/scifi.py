@@ -23,6 +23,14 @@ FX = f"{CACHE}/fx"
 CORES = os.cpu_count() or 1
 
 
+JP = os.path.exists(os.path.join(os.environ.get("XDG_STATE_HOME") or f"{HOME}/.local/state", "jp-mode"))
+
+
+def jp(word, text):
+    """`word` in front of `text` in Japanese mode (hypr/jp/jp.sh)."""
+    return f"<span font_family='Noto Sans CJK JP' weight='heavy'>{word}</span>  {text}" if JP else text
+
+
 def read(path, default=""):
     try:
         with open(path) as fh:
@@ -135,8 +143,8 @@ def wormhole(s):
 
 def ai(s):
     lines = [f"Power {s.batt * 100:.0f}% · {'Charging' if s.charging else 'On battery'}",
-             "All systems nominal" if s.temp < 85 and s.cpu < 0.85 else "Systems under load",
-             f"Core {s.temp:.0f}°C · Load {s.cpu * 100:.0f}%", "Perimeter secured",
+             jp("異常なし", "All systems nominal") if s.temp < 85 and s.cpu < 0.85 else jp("高負荷", "Systems under load"),
+             f"Core {s.temp:.0f}°C · Load {s.cpu * 100:.0f}%", jp("警戒中", "Perimeter secured"),
              f"Memory {s.mem * 100:.0f}% allocated"]
     t = time.time()
     return [1, s.cpu], lines[int(t / 6) % len(lines)], dim("Listening")
@@ -208,7 +216,8 @@ def plain(t):
 def music(s):
     out = subprocess.run(["playerctl", "metadata", "--format", "{{status}}\t{{title}}\t{{artist}}\t{{position}}\t{{mpris:length}}"],
                          capture_output=True, text=True).stdout.rstrip("\n").split("\t")
-    state = lambda t: {"state": f"<span weight='semibold'>{t}</span>"}
+    word = {"Now playing": "再生中", "Paused": "一時停止"}
+    state = lambda t: {"state": jp(word[t], f"<span weight='semibold'>{t}</span>")}
     if len(out) < 5 or not out[1]:
         return [1, 0], rows(["Nothing playing", " "], 19), " ", state("Now playing")
     status, title, artist, pos, length = out[:5]

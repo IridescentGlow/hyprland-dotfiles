@@ -1,0 +1,86 @@
+// Japanese mode's copy of config-en.jsonc (hypr/jp/jp.sh links config.jsonc to one of them).
+// The logo is Arch's, redrawn in katakana: アーチリナックス.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+
+  "logo": {
+    "type": "file",
+    "source": "~/.config/fastfetch/arch-jp.txt",
+    "color": { "1": "cyan", "2": "blue" },
+    "padding": { "right": 3 }
+  },
+
+  "display": {
+    // separator=":" in the old config had no trailing space. Confirmed via
+    // fastfetch's own JSON schema that "display.separator" (default ": ")
+    // is the right key and does print — but a bare ":" with no gap read as
+    // "the separator isn't showing" against real values, so restoring the
+    // space here is a deliberate deviation from the literal old value.
+    "separator": ": ",
+    "color": {
+      // colors=(4 2 1 3 5 6): title=4(blue), colon=5(magenta), info=6(cyan)
+      // — see note 3 above for why @/underline/subtitle aren't translated.
+      "title": "blue",
+      "separator": "magenta",
+      "output": "cyan"
+    },
+    // bold="on" — bolds/brightens keys, title, and the ascii logo
+    "brightColor": true,
+    "percent": {
+      // disk_percent="on" + disk_display="off": show percentages as plain
+      // numbers everywhere, never as a bar.
+      "type": ["num"]
+    },
+    "size": {
+      // memory_unit="mib": force megabyte-tier display, using binary
+      // (1024-based, "MiB") rather than decimal (1000-based, "MB") math.
+      // fastfetch's maxPrefix enum uses "MB" as the tier name regardless of
+      // binary/decimal — binaryPrefix is what actually selects MiB math.
+      "maxPrefix": "MB",
+      "binaryPrefix": "iec"
+    }
+  },
+
+  "modules": [
+    "title",
+    "separator",
+
+    { "type": "os", "key": "基本 OS", "format": "{pretty-name} {arch}" }, // os_arch=on
+    { "type": "host", "key": "機種 Host" },
+    { "type": "kernel", "key": "核心 Kernel", "format": "{release}" }, // kernel_shorthand=on
+    { "type": "uptime", "key": "稼働 Uptime" }, // uptime_shorthand="tiny"
+    { "type": "packages", "key": "導入 Packages", "combined": true }, // package_managers="tiny"
+    { "type": "shell", "key": "外殻 Shell" }, // shell_path=off, shell_version=on (both fastfetch defaults)
+    {
+      "type": "display",
+      "key": "解像 Resolution",
+      "compactType": "original" // refresh_rate=off: "original" omits refresh rate
+    },
+    { "type": "wm", "key": "画面 WM" },
+    { "type": "terminal", "key": "端末 Terminal" },
+    { "type": "cpu", "key": "演算 CPU" }, // see notes 5 and 6
+    { "type": "gpu", "key": "描画 GPU" }, // see note 2 (dedicated-only filter dropped)
+    {
+      "type": "memory",
+      "key": "記憶 Memory",
+      "format": "{used} / {total} ({percentage})" // memory_percent=on
+    },
+    {
+      "type": "disk",
+      "key": "容量 Disk",
+      "folders": "/" // disk_show=('/')
+    },
+    {
+      "type": "battery",
+      "key": "電池 Battery",
+      // Default format leads with the battery model name ("GAD-640"),
+      // which is noise. Charge, state and time left are the useful bits.
+      "format": "{capacity} [{status}] - {time-formatted} remaining"
+    },
+
+    {
+      "type": "colors",
+      "symbol": "block" // color_blocks="dots" — see note 9 (block, not circle)
+    }
+  ]
+}
