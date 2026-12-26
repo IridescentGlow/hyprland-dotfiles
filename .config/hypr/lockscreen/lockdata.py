@@ -10,6 +10,7 @@ child when it is stale.
   date                   "Wednesday 24 December"
   jpdate                 the same in kanji, in Japanese mode
   bardate                the kanji date for Waybar, coloured
+  barcss                 that colour as CSS, for Waybar's visualiser
   weather temp|desc|day N
   todo                   ~/.config/hypr/lockscreen/todo.txt
   agenda                 iCal feeds in calendars.txt + agenda.txt
@@ -374,6 +375,11 @@ def jp_date(gap):
 def cmd_bardate():
     """The date in Waybar's Japanese mode, in the palette's strongest hue."""
     print(f"<span color='{P['bright']}'>{jp_date(' ')}</span>")
+
+
+def cmd_barcss():
+    """@bright for Waybar's style.css; wallpaper-sync.sh saves it."""
+    print(f"@define-color bright {P['bright']};")
 
 
 def cmd_jpdate():
@@ -893,6 +899,8 @@ def main(argv):
             cmd_jpdate()
         elif cmd == "bardate":
             cmd_bardate()
+        elif cmd == "barcss":
+            cmd_barcss()
         elif cmd == "weather":
             cmd_weather(*(args or ["temp"]))
         elif cmd == "todo":

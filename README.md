@@ -63,7 +63,7 @@ Using the **Nova-dark** theme/colors from the [HyprNova](https://github.com/JaKo
 
 - `SUPER + B` — toggle waybar on/off (also adjusts swaync's control-center margin/height to compensate for the reserved space, see below)
 - Clicking the network icon opens `nmtui` as a floating dialog without its blue backdrop (`hypr/scripts/nmtui.sh`, colours in `newt/colors`).
-- `style.css` isn't in this repo. For the glass islands and tooltips, give yours thin backgrounds.
+- `style.css` isn't in this repo. For the glass islands and tooltips, give yours thin backgrounds. For the visualiser's colour, import `~/.cache/wal/colors-bright.css` and use `@bright` on `#cava-bars`.
 
 ---
 

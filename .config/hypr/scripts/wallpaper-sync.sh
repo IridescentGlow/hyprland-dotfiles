@@ -170,6 +170,10 @@ command -v pywalfox >/dev/null && timeout 5 pywalfox update >/dev/null 2>&1 9>&-
 # Live: the theme's extension polls for it.
 [ -x "$SCRIPTS/spotify-theme-wallpaper.sh" ] && "$SCRIPTS/spotify-theme-wallpaper.sh" sync "$THEME" &
 
+# The palette's strongest hue, brightened: waybar's visualiser (@bright).
+bright="$HOME/.cache/wal/colors-bright.css"
+python3 "$HOME/.config/hypr/lockscreen/lockdata.py" barcss > "$bright.tmp" && mv "$bright.tmp" "$bright"
+
 # waybar reads its CSS only at startup, so it has to be restarted.
 "$SCRIPTS/waybar-restart.sh" &
 
