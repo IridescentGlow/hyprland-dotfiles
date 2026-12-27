@@ -25,6 +25,11 @@ ShellRoot {
 
     readonly property bool jp: (Quickshell.env("WALLSWITCH_JP") ?? "") === "1"
 
+    function kanji(n) {      // 1..999: 八十四
+        const digit = "〇一二三四五六七八九", put = (d, unit) => d ? (d > 1 ? digit[d] : "") + unit : "";
+        return put(Math.floor(n / 100), "百") + put(Math.floor(n / 10) % 10, "十") + (n % 10 ? digit[n % 10] : "");
+    }
+
     FileView {
         id: indexFile
         path: Quickshell.env("WALLSWITCH_INDEX") ?? ""
@@ -442,7 +447,8 @@ ShellRoot {
                 }
             }
 
-            // ---- Japanese mode's heading: "wallpaper" -----------------------
+            // ---- Japanese mode's heading: "wallpaper", and which one this is
+            // of how many: 第三景　全八十四景 ("view 3 of 84") --------------------
             Column {
                 visible: shell.jp
                 anchors.top: parent.top
@@ -461,10 +467,11 @@ ShellRoot {
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: "Wallpaper"
-                    font.family: "Adwaita Sans"
+                    text: `第${shell.kanji(stage.current + 1)}景　全${shell.kanji(stage.count)}景`
+                    font.family: "Noto Sans CJK JP"
                     font.pixelSize: stage.height * 0.0145
-                    font.weight: Font.Medium
+                    font.letterSpacing: stage.height * 0.002
+                    font.weight: Font.Bold
                     color: Qt.rgba(1, 1, 1, 0.7)
                 }
             }

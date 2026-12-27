@@ -13,6 +13,7 @@
 #                                 (Hyprland calls this when one opens)
 #   terminal-glass.sh chroma [toggle|on|off]
 #                                 the glass's chroma rim (SUPER+SHIFT+ALT+G)
+. "$HOME/.config/hypr/jp/say.sh"   # say 日本語 English
 set -u
 
 GLASS_OPACITY=0.15      # HyprGlass dims and tints the backdrop itself
@@ -56,9 +57,9 @@ case "${1:-toggle}" in
             echo "terminal-glass: $out" >&2
             exit 1
         fi
-        state=$([ "$chroma" = true ] && echo on || echo off)
+        state=$([ "$chroma" = true ] && say オン on || say オフ off)
         [ "$chroma" = true ] && [ ! -e "$MARKER" ] && state="on (shows once glass is on)"
-        notify-send "Glass chroma rim" "$state" -t 1200
+        notify-send "$(say "硝子の虹彩" "Glass chroma rim")" "$state" -t 1200
         exit 0 ;;
     on)     want=true ;;
     off)    want=false ;;
@@ -76,12 +77,12 @@ fi
 if [ "$want" = true ]; then
     if plugin_loaded; then
         set_opacity "$GLASS_OPACITY" $SOCKETS
-        notify-send "Terminal glass" "on" -t 800
+        notify-send "$(say "液体硝子" "Terminal glass")" "$(say "オン" "on")" -t 800
     else
         set_opacity "$FALLBACK_OPACITY" $SOCKETS
         notify-send "Terminal glass" "on (acrylic: HyprGlass isn't loaded, run scripts/hyprglass-build.sh)" -t 4000
     fi
 else
     set_opacity "$(normal_opacity)" $SOCKETS
-    notify-send "Terminal glass" "off" -t 800
+    notify-send "$(say "液体硝子" "Terminal glass")" "$(say "オフ" "off")" -t 800
 fi

@@ -10,7 +10,7 @@
       "(.*) — Mozilla Firefox": "󰈹  $1",
       "(.*) - zsh": "  $1",
       "(.*) - kitty": "  $1",
-      "^$": "󰇄  机上 Desktop"
+      "^$": "󰇄  デスクトップ"
     }
   },
   "clock": {
@@ -20,20 +20,26 @@
     "format": "󰍛  演算 {usage}%"
   },
   "memory": {
-    "format": "󰾆  記憶 {used:0.1f}G"
+    "format": "󰾆  記憶 {used:0.1f}G",
+    "tooltip-format": "使用 {used:0.1f} ／ 全体 {total:0.1f} GiB　{percentage}%"
   },
   "temperature": {
     "format": "󰈸  温度 {temperatureC}°"
   },
   "disk": {
-    "format": "󰋊  容量 {percentage_used}%"
+    "format": "󰋊  容量 {percentage_used}%",
+    "tooltip-format": "使用 {used} ／ 全体 {total}　{path}"
   },
   "wireplumber": {
-    "format-muted": "󰝟  消音 muted"
+    "format-muted": "󰝟  消音"
   },
   "custom/jpdate": {
     "exec": "python3 ~/.config/hypr/lockscreen/lockdata.py bardate",
     "interval": 60,
-    "tooltip": false
+    "return-type": "json"
+  },
+  "network": {
+    "tooltip-format-disconnected": "未接続",
+    "tooltip-format-wifi": "{essid}　電波 {signalStrength}%\n送信 {bandwidthUpBytes}　受信 {bandwidthDownBytes}\n{ipaddr}"
   }
 }

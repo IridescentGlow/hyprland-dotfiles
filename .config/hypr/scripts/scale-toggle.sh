@@ -8,6 +8,7 @@
 # Applied live with `hyprctl eval` rather than `hyprctl reload`, so runtime
 # toggles like shadow-toggle.sh and border-toggle.sh are not reset. The value is
 # also written back to config/monitors.lua so it survives a restart.
+. "$HOME/.config/hypr/jp/say.sh"   # say 日本語 English
 set -euo pipefail
 
 OUTPUT="eDP-1"
@@ -18,9 +19,9 @@ current=$(hyprctl monitors -j | jq -r --arg o "$OUTPUT" '.[] | select(.name==$o)
 
 # hyprctl prints 1.0 as "1", so compare numerically rather than as a string.
 if awk -v c="$current" 'BEGIN { exit !(c > 0.9) }'; then
-    new="0.8"; label="0.8  ·  more space, slightly softer"
+    new="0.8"; label="$(say "0.8  ·  広い作業領域" "0.8  ·  more space, slightly softer")"
 else
-    new="1.0"; label="1.0  ·  pixel-exact, sharpest"
+    new="1.0"; label="$(say "1.0  ·  最も鮮明" "1.0  ·  pixel-exact, sharpest")"
 fi
 
 hyprctl eval "hl.monitor({ output = \"$OUTPUT\", mode = \"preferred\", position = \"auto\", scale = \"$new\" })" >/dev/null
@@ -28,4 +29,4 @@ hyprctl eval "hl.monitor({ output = \"$OUTPUT\", mode = \"preferred\", position 
 # Persist, so a restart or reload keeps the choice.
 sed -i -E "s/(scale[[:space:]]*=[[:space:]]*\")[0-9.]+(\")/\1${new}\2/" "$MONITORS"
 
-notify-send "Display scale" "$label" -t 1200
+notify-send "$(say "表示倍率" "Display scale")" "$label" -t 1200

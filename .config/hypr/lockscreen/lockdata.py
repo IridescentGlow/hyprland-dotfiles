@@ -45,6 +45,13 @@ CALENDAR_MAX_AGE = 15 * 60
 
 os.makedirs(CACHE, exist_ok=True)
 
+JP = os.path.exists(os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "jp-mode"))
+
+
+def say(jp, en):
+    """The text for the mode we're in (hypr/jp/jp.sh)."""
+    return jp if JP else en
+
 
 # ── colours ──────────────────────────────────────────────────────────────────
 
@@ -363,18 +370,26 @@ def cmd_date():
     print(dt.datetime.now().strftime("%A %-d %B"))
 
 
+def kanji(n):
+    """1..99 in kanji: 二十六"""
+    tens, ones = divmod(n, 10)
+    return ("" if tens < 1 else "十" if tens == 1 else "〇一二三四五六七八九"[tens] + "十") + ("〇一二三四五六七八九"[ones] if ones else "")
+
+
 def jp_date(gap):
     """十二月二十六日 土曜日"""
-    def kanji(n):
-        tens, ones = divmod(n, 10)
-        return ("" if tens < 1 else "十" if tens == 1 else "二三"[tens - 2] + "十") + ("〇一二三四五六七八九"[ones] if ones else "")
     now = dt.datetime.now()
     return f"{kanji(now.month)}月{kanji(now.day)}日{gap}{'月火水木金土日'[now.weekday()]}曜日"
 
 
 def cmd_bardate():
-    """The date in Waybar's Japanese mode, in the palette's strongest hue."""
-    print(f"<span color='{P['bright']}'>{jp_date(' ')}</span>")
+    """The date in Waybar's Japanese mode, in the palette's strongest hue.
+    Hover: 令和八年　師走, the era's year and the month's old name."""
+    now = dt.datetime.now()
+    month = "睦月 如月 弥生 卯月 皐月 水無月 文月 葉月 長月 神無月 霜月 師走".split()[now.month - 1]
+    left = (dt.date(now.year + 1, 1, 1) - now.date()).days
+    print(json.dumps({"text": f"<span color='{P['bright']}'>{jp_date(' ')}</span>",
+                      "tooltip": f"令和{kanji(now.year - 2018)}年　{month}\n新年まで {left}日"}, ensure_ascii=False))
 
 
 def cmd_barcss():
@@ -384,8 +399,7 @@ def cmd_barcss():
 
 def cmd_jpdate():
     """十二月二十六日　土曜日, in Japanese mode (hypr/jp/jp.sh); else nothing."""
-    state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
-    if not os.path.exists(os.path.join(state, "jp-mode")):
+    if not JP:
         print(" ")
         return
     print(f"<span weight='medium'>{jp_date('　')}</span>")
@@ -395,18 +409,19 @@ def cmd_weather(part, *rest):
     refresh_in_background("weather", WEATHER_MAX_AGE)
     w, _ = read_cache("weather")
     if not w:
-        print({"temp": "--°", "desc": note("Waiting for weather"), "day": ""}.get(part, ""))
+        print({"temp": "--°", "desc": note(say("天気を取得中", "Waiting for weather")), "day": ""}.get(part, ""))
         return
     if part == "temp":
         print(span(f"{w['temp']}°", weight="semibold"))
     elif part == "desc":
         print(rows([main_text(esc(clip(w["desc"].capitalize(), 24))),
-                    note(f"Feels {w['feels']}° · Humidity {w['humidity']}%")], 19))
+                    note(say(f"体感 {w['feels']}°・湿度 {w['humidity']}%", f"Feels {w['feels']}° · Humidity {w['humidity']}%"))], 19))
     elif part == "day":
         i = int(rest[0]) if rest else 0
         if i < len(w["days"]):
             d = w["days"][i]
-            name = "Today" if i == 0 else dt.date.fromisoformat(d["date"]).strftime("%a")
+            day = dt.date.fromisoformat(d["date"])
+            name = say("今日", "Today") if i == 0 else say("月火水木金土日"[day.weekday()] + "曜", day.strftime("%a"))
             print(rows([note(name), main_text(f"{d['max']}°", "semibold") + note(f"  {d['min']}°")], 19))
 
 
@@ -671,10 +686,10 @@ def cmd_art():
 def _ago(iso):
     s = (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(iso.replace("Z", "+00:00"))).total_seconds()
     if s < 3600:
-        return f"{int(s // 60)} min"
+        return say(f"{int(s // 60)}分前", f"{int(s // 60)} min")
     if s < 86400:
-        return f"{int(s // 3600)} h"
-    return f"{int(s // 86400)} d"
+        return say(f"{int(s // 3600)}時間前", f"{int(s // 3600)} h")
+    return say(f"{int(s // 86400)}日前", f"{int(s // 86400)} d")
 
 
 def grid_image(g, cell=26, gap=7):
@@ -750,7 +765,9 @@ def cmd_gh(part, *rest):
         print(note(" · ".join(parts)))
     elif part == "synced":
         mins = int((time.time() - mtime) // 60)
-        print(note("Updated " + ("just now" if mins < 1 else f"{mins} min ago" if mins < 60 else f"{mins // 60} h ago")))
+        jp = "たった今" if mins < 1 else f"{mins}分前" if mins < 60 else f"{mins // 60}時間前"
+        en = "just now" if mins < 1 else f"{mins} min ago" if mins < 60 else f"{mins // 60} h ago"
+        print(note(say(f"{jp}に更新", f"Updated {en}")))
 
 
 # ── the sky: planets, Moon, sun ──────────────────────────────────────────────

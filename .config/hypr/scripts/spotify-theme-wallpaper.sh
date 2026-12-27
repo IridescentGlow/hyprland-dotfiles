@@ -15,6 +15,7 @@
 # The choice is remembered across logins in ~/.local/state/spotify-theme-wallpaper/.
 # A Spotify update (or `spicetify apply`) wipes the xpui folder; Spotify is
 # then stock until the next toggle or wallpaper change.
+. "$HOME/.config/hypr/jp/say.sh"   # say 日本語 English
 set -u
 
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/spotify-theme-wallpaper"
@@ -64,10 +65,10 @@ esac
 if [ "$want" = on ]; then
     publish "$(current_wallpaper)" || exit 1
     touch "$FLAG"
-    msg="Colours follow the wallpaper"
+    msg="$(say "壁紙の色に連動" "Colours follow the wallpaper")"
 else
     rm -f "$FLAG" "$OUT/wallpaper.jpg"
     write_state '{"mode": "cover"}'
-    msg="Colours follow the album art"
+    msg="$(say "ジャケットの色に連動" "Colours follow the album art")"
 fi
-notify-send -t 1500 "Spotify theme" "$msg"
+notify-send -t 1500 "$(say "音楽の配色" "Spotify theme")" "$msg"

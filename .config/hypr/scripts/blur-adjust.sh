@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+. "$HOME/.config/hypr/jp/say.sh"   # say 日本語 English
+
 PROPERTY=$1
 DIRECTION=$2
 
@@ -15,4 +17,4 @@ else
 fi
 
 hyprctl eval "hl.config({ decoration = { blur = { $PROPERTY = $NEW } } })"
-notify-send "Blur $PROPERTY" "$NEW" -t 800
+notify-send "$(say "ぼかし $PROPERTY" "Blur $PROPERTY")" "$NEW" -t 800

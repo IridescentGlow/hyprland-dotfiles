@@ -11,6 +11,8 @@
 #
 # Driven by battery-alert-watch.sh (upower events + a 60s backstop).
 
+. "$HOME/.config/hypr/jp/say.sh"   # say 日本語 English
+
 set -uo pipefail
 
 BATTERY=BAT1
@@ -39,15 +41,15 @@ notify() { notify-send -u "$1" -t "$2" "$3" "$4" -i "$5" 2>/dev/null; }
 # --- charger plugged / unplugged --------------------------------------------
 if [ -n "$prev_ac" ] && [ "$ac" != "$prev_ac" ]; then
     if [ "$ac" = "1" ]; then
-        notify normal 2500 "Charger connected" "Battery at ${cap}%" battery-good-charging
+        notify normal 2500 "$(say "電源 接続" "Charger connected")" "$(say "電池 ${cap}%" "Battery at ${cap}%")" battery-good-charging
     else
-        notify normal 2500 "Charger disconnected" "Battery at ${cap}% - running on battery" battery-good
+        notify normal 2500 "$(say "電源 切断" "Charger disconnected")" "$(say "電池 ${cap}%" "Battery at ${cap}% - running on battery")" battery-good
     fi
 fi
 
 # --- low battery, on battery only -------------------------------------------
 if [ "$ac" = "0" ] && [ "$cap" -le "$LOW" ] && [ "$low_warned" -eq 0 ]; then
-    notify critical 6000 "Battery low" "${cap}% remaining - plug in the charger" battery-caution
+    notify critical 6000 "$(say "電池残量 低下" "Battery low")" "${cap}% remaining - plug in the charger" battery-caution
     low_warned=1
 elif [ "$cap" -gt "$LOW_CLEAR" ] || [ "$ac" = "1" ]; then
     low_warned=0
@@ -55,7 +57,7 @@ fi
 
 # --- 80% reached, on AC only ------------------------------------------------
 if [ "$ac" = "1" ] && [ "$cap" -ge "$HIGH" ] && [ "$high_warned" -eq 0 ]; then
-    notify normal 6000 "Battery at ${cap}%" "Unplug the charger to protect the battery" battery-full-charging
+    notify normal 6000 "$(say "電池 ${cap}%" "Battery at ${cap}%")" "Unplug the charger to protect the battery" battery-full-charging
     high_warned=1
 elif [ "$cap" -lt "$HIGH_CLEAR" ] || [ "$ac" = "0" ]; then
     high_warned=0

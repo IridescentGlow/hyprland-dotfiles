@@ -1,13 +1,13 @@
-entry { placeholder: "検索  Search..."; }
+entry { placeholder: "検索"; }
 
-/* 起動 ("launch"), on a dark strip so it reads on any wallpaper */
-wallpaperbox { orientation: vertical; children: [ "dummy", "textbox-jp" ]; }
-textbox-jp {
+/* 起動 ("launch") on the picture; drawn by hypr/jp/art.py */
+wallpaperbox { orientation: vertical; children: [ "dummy", "icon-jp" ]; }
+icon-jp {
     expand:            false;
-    content:           "起動";
-    font:              "Dela Gothic One 34";
-    padding:           10px 22px 14px 22px;
-    text-color:        #fffffff2;
-    background-color:  #0000008c;
+    filename:          "/home/Luminara/.config/rofi/launch-jp.png";
+    size:              200px;
+    horizontal-align:  0.0;
+    padding:           0px 0px 14px 6px;
+    background-color:  transparent;
 }
 dummy { background-color: transparent; }

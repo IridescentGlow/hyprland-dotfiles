@@ -7,6 +7,7 @@
 #   spotify-wallpaper-toggle.sh autostart  login: start unless you turned it off
 #
 # The choice is remembered across logins in ~/.local/state/spotify-wallpaper/.
+. "$HOME/.config/hypr/jp/say.sh"   # say 日本語 English
 set -u
 
 SCRIPT="$HOME/.config/hypr/scripts/spotify-wallpaper.py"
@@ -28,12 +29,12 @@ turn_off() {
 
 case "${1:-toggle}" in
     autostart) [ -e "$FLAG" ] || turn_on; exit 0 ;;
-    on)  turn_on;  msg="Wallpaper follows Spotify cover: ON" ;;
-    off) turn_off; msg="Wallpaper follows Spotify cover: OFF" ;;
+    on)  turn_on;  msg="$(say "オン" "Wallpaper follows Spotify cover: ON")" ;;
+    off) turn_off; msg="$(say "オフ" "Wallpaper follows Spotify cover: OFF")" ;;
     toggle)
-        if running; then turn_off; msg="Wallpaper follows Spotify cover: OFF"
-        else turn_on; msg="Wallpaper follows Spotify cover: ON"; fi ;;
+        if running; then turn_off; msg="$(say "オフ" "Wallpaper follows Spotify cover: OFF")"
+        else turn_on; msg="$(say "オン" "Wallpaper follows Spotify cover: ON")"; fi ;;
     *) echo "usage: $0 [toggle|on|off|autostart]" >&2; exit 2 ;;
 esac
 
-notify-send -t 1500 "Spotify wallpaper" "$msg"
+notify-send -t 1500 "$(say "曲の壁紙" "Spotify wallpaper")" "$msg"

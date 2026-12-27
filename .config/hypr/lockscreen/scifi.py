@@ -26,9 +26,9 @@ CORES = os.cpu_count() or 1
 JP = os.path.exists(os.path.join(os.environ.get("XDG_STATE_HOME") or f"{HOME}/.local/state", "jp-mode"))
 
 
-def jp(word, text):
-    """`word` in front of `text` in Japanese mode (hypr/jp/jp.sh)."""
-    return f"<span font_family='Noto Sans CJK JP' weight='medium'>{word}</span>  {text}" if JP else text
+def say(jp, en):
+    """The text for the mode we're in (hypr/jp/jp.sh)."""
+    return jp if JP else en
 
 
 def read(path, default=""):
@@ -107,8 +107,8 @@ class Stats:
 
 def reactor(s):
     heat = clamp((s.temp - 45) / 50)
-    state = "Critical" if s.temp > 92 else "High output" if s.cpu > 0.6 else "Stable"
-    return [0.35 + 2.4 * s.cpu, s.cpu, heat, s.mem], f"Output <span weight='semibold'>{s.cpu * 100:.0f}%</span>  {dim(f'{s.temp:.0f}°C')}", state
+    state = say("危険", "Critical") if s.temp > 92 else say("高出力", "High output") if s.cpu > 0.6 else say("安定", "Stable")
+    return [0.35 + 2.4 * s.cpu, s.cpu, heat, s.mem], f"{say('出力', 'Output')} <span weight='semibold'>{s.cpu * 100:.0f}%</span>  {dim(f'{s.temp:.0f}°C')}", state
 
 
 def radar(s):
@@ -132,22 +132,27 @@ def radar(s):
         h = sum(ord(c) * (j * 31 + 7) for j, c in enumerate(k))
         args += [h % 628 / 100, 0.25 + (h // 628 % 100) / 133]
         if i < 5:
-            row = f"Contact {h % 90 + 10:02d} · {live[k]}"
+            row = f"{say('接触', 'Contact')} {h % 90 + 10:02d} · {live[k]}"
             rows.append(f"<span weight='semibold'>{row}</span>" if i == 0 else dim(row))
-    return args, "\n".join(rows) or dim("No contacts"), f"{len(live)} tracked"
+    return args, "\n".join(rows) or dim(say("反応なし", "No contacts")), say(f"{len(live)}件 追跡中", f"{len(live)} tracked")
 
 
 def wormhole(s):
-    return [0.5 + 4.0 * s.net ** 1.6, s.net], f"<span weight='semibold'>{rate(s.rx)}</span> {dim('in')}", f"{rate(s.tx)} {dim('out')}"
+    return [0.5 + 4.0 * s.net ** 1.6, s.net], f"<span weight='semibold'>{rate(s.rx)}</span> {dim(say('受信', 'in'))}", f"{rate(s.tx)} {dim(say('送信', 'out'))}"
 
 
 def ai(s):
-    lines = [f"Power {s.batt * 100:.0f}% · {'Charging' if s.charging else 'On battery'}",
-             jp("異常なし", "All systems nominal") if s.temp < 85 and s.cpu < 0.85 else jp("高負荷", "Systems under load"),
-             f"Core {s.temp:.0f}°C · Load {s.cpu * 100:.0f}%", jp("警戒中", "Perimeter secured"),
-             f"Memory {s.mem * 100:.0f}% allocated"]
+    calm = s.temp < 85 and s.cpu < 0.85
+    lines = say([f"電力 {s.batt * 100:.0f}%・{'充電中' if s.charging else '電池駆動'}",
+                 "全系統 異常なし" if calm else "全系統 高負荷",
+                 f"中枢 {s.temp:.0f}°C・負荷 {s.cpu * 100:.0f}%", "周辺警戒 異常なし",
+                 f"記憶領域 {s.mem * 100:.0f}% 使用中"],
+                [f"Power {s.batt * 100:.0f}% · {'Charging' if s.charging else 'On battery'}",
+                 "All systems nominal" if calm else "Systems under load",
+                 f"Core {s.temp:.0f}°C · Load {s.cpu * 100:.0f}%", "Perimeter secured",
+                 f"Memory {s.mem * 100:.0f}% allocated"])
     t = time.time()
-    return [1, s.cpu], lines[int(t / 6) % len(lines)], dim("Listening")
+    return [1, s.cpu], lines[int(t / 6) % len(lines)], dim(say("待機中", "Listening"))
 
 
 def city(s):
@@ -159,26 +164,26 @@ def city(s):
     top = sorted(use.items(), key=lambda kv: -kv[1])[:15]
     peak = top[0][1]
     name = re.sub(r"[<>&]", "", top[0][0])[:16]
-    return [1] + [round((v / peak) ** 0.85, 4) for _, v in top], f"Tallest <span weight='semibold'>{name}</span>  {dim(f'{peak / 1048576:.1f} GB')}", f"{len(use)} blocks"
+    return [1] + [round((v / peak) ** 0.85, 4) for _, v in top], f"{say('最高層', 'Tallest')} <span weight='semibold'>{name}</span>  {dim(f'{peak / 1048576:.1f} GB')}", say(f"{len(use)}棟", f"{len(use)} blocks")
 
 
 def neural(s):
     c = (s.cores + s.cores)[:15]
-    return [1] + [round(clamp(x), 3) for x in c], f"<span weight='semibold'>{sum(x > 0.1 for x in s.cores)}</span> of {CORES} cores firing", f"{s.cpu * 100:.0f}% {dim('load')}"
+    return [1] + [round(clamp(x), 3) for x in c], f"<span weight='semibold'>{sum(x > 0.1 for x in s.cores)}</span> {say(f'／ {CORES} 核 発火', f'of {CORES} cores firing')}", f"{s.cpu * 100:.0f}% {dim(say('負荷', 'load'))}"
 
 
 def blackhole(s):
-    return [1], f"<span weight='semibold'>{time.strftime('%H:%M')}</span> {dim('at the horizon')}", dim("r = 2GM/c²")
+    return [1], f"<span weight='semibold'>{time.strftime('%H:%M')}</span> {dim(say('事象の地平線', 'at the horizon'))}", dim("r = 2GM/c²")
 
 
 def biometric(s):
-    return [1, 0, 0], "Awaiting subject", dim("ID 0x7F-A3")
+    return [1, 0, 0], say("対象者 待機中", "Awaiting subject"), dim("ID 0x7F-A3")
 
 
 def warp(s):
     d, h, m = int(s.up // 86400), int(s.up // 3600 % 24), int(s.up // 60 % 60)
     return ([0.5 + 2.5 * s.net, s.batt, s.cpu, s.mem, s.net],
-            f"Mission clock <span weight='semibold'>{d}d {h:02d}:{m:02d}</span>", f"Dilithium <span weight='semibold'>{s.batt * 100:.0f}%</span>")
+            f"{say('航行時間', 'Mission clock')} <span weight='semibold'>{d}d {h:02d}:{m:02d}</span>", f"{say('燃料', 'Dilithium')} <span weight='semibold'>{s.batt * 100:.0f}%</span>")
 
 
 def datacore(s):
@@ -189,7 +194,7 @@ def datacore(s):
     days = [0] * (64 - len(days)) + days
     lv = [0 if n <= 0 else 1 if n < 3 else 2 if n < 6 else 3 if n < 12 else 4 for n in days]
     packs = [sum(v * 5 ** k for k, v in enumerate(lv[i:i + 6])) for i in range(0, 64, 6)]
-    return [1] + packs, f"<span weight='semibold'>{sum(days)}</span> contributions", dim("Last 64 days")
+    return [1] + packs, f"<span weight='semibold'>{sum(days)}</span> {say('件の貢献', 'contributions')}", dim(say("過去六十四日", "Last 64 days"))
 
 
 def system(s):
@@ -198,9 +203,9 @@ def system(s):
     disk = 1 - st.f_bavail / st.f_blocks
     total = int(re.search(r"MemTotal:\s+(\d+)", read("/proc/meminfo"))[1]) / 1048576
     h, m = int(s.up // 3600), int(s.up // 60 % 60)
-    figures = [f"{s.cpu * 100:.0f}%", f"{s.mem * total:.1f} of {total:.0f} GB", f"{disk * 100:.0f}%", f"{s.temp:.0f}°C"]
+    figures = [f"{s.cpu * 100:.0f}%", f"{s.mem * total:.1f} {say('／', 'of')} {total:.0f} GB", f"{disk * 100:.0f}%", f"{s.temp:.0f}°C"]
     return ([4, s.cpu, s.mem, disk, clamp(s.temp / 100)], rows(figures), "",
-            {"names": rows([dim(n) for n in ("CPU", "Memory", "Disk", "Heat")]), "net": dim(f"↓ {rate(s.rx)}   ↑ {rate(s.tx)}"), "up": dim(f"Up {h} h {m} min" if h else f"Up {m} min")})
+            {"names": rows([dim(n) for n in say(("演算", "記憶", "容量", "温度"), ("CPU", "Memory", "Disk", "Heat"))]), "net": dim(f"↓ {rate(s.rx)}   ↑ {rate(s.tx)}{say('　', '')}"), "up": dim(say(f"稼働 {h}時間{m}分", f"Up {h} h {m} min") if h else say(f"稼働 {m}分", f"Up {m} min"))})
 
 
 def plain(t):
@@ -217,9 +222,9 @@ def music(s):
     out = subprocess.run(["playerctl", "metadata", "--format", "{{status}}\t{{title}}\t{{artist}}\t{{position}}\t{{mpris:length}}"],
                          capture_output=True, text=True).stdout.rstrip("\n").split("\t")
     word = {"Now playing": "再生中", "Paused": "一時停止"}
-    state = lambda t: {"state": jp(word[t], f"<span weight='semibold'>{t}</span>")}
+    state = lambda t: {"state": f"<span weight='semibold'>{say(word[t], t)}</span>"}
     if len(out) < 5 or not out[1]:
-        return [1, 0], rows(["Nothing playing", " "], 19), " ", state("Now playing")
+        return [1, 0], rows([say("再生なし", "Nothing playing"), " "], 19), " ", state("Now playing")
     status, title, artist, pos, length = out[:5]
     title, artist = plain(title), plain(artist)
     pos, length = (int(x) / 1e6 if x.isdigit() else 0 for x in (pos, length))

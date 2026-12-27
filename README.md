@@ -146,11 +146,13 @@ A glass dashboard on a patched `hyprlock`: weather, now playing with a live visu
 
 ## Japanese Mode
 
-`SUPER + ALT + J` (`hypr/jp/jp.sh`) puts bold Japanese next to the English in Waybar (labels and the date), Rofi, swaync, wlogout, the wallpaper switcher, the lock screen, the splash, `fastfetch` and the prompt, plus Vesktop and Firefox's new tab.
+`SUPER + ALT + J` (`hypr/jp/jp.sh`) turns the desktop's labels Japanese: Waybar (labels and the date), Rofi, swaync and the scripts' notifications, the wallpaper switcher, the lock screen, the splash, `fastfetch`, kitty (small vertical text in the empty left padding), yazi, btop's clock, fzf and the prompt, plus Vesktop and Firefox's new tab. Japanese stands alone where an icon, a number or the place already says the rest; the power menu, warnings and weather conditions keep their English.
 
 - **Needs:** [Dela Gothic One](https://fonts.google.com/specimen/Dela+Gothic+One) for the large text and `noto-fonts-cjk` for the small and the lock screen.
-- **Change the words:** edit the `labels-jp.*`, `layout-jp` and `config-jp.jsonc` files, or `jp/css.py` for Vesktop and Firefox, then run `jp.sh apply`.
-- **Prompt:** with Powerlevel10k, put `${_jp_day}` in a segment to show the weekday kanji.
+- **Change the words:** edit the `labels-jp.*`, `layout-jp` and `config-jp.jsonc` files, or `jp/css.py` for Vesktop and Firefox, then run `jp.sh apply`. The words on Rofi's picture and in kitty's padding are images: change them in `jp/art.py` and run it.
+- **Your own scripts:** source `jp/say.sh`, then `say 日本語 English` prints the one for the current mode.
+- **Prompt:** with Powerlevel10k, put `${_jp_day}` in a segment to show the weekday kanji. `${P9K_CONTENT//s/$_jp_unit[s]}` (also `d`, `h`, `m`) in `POWERLEVEL9K_COMMAND_EXECUTION_TIME_CONTENT_EXPANSION` gives `3秒`.
+- **Login screen:** `sudo ~/.config/hypr/jp/sddm.sh on|off` does the same for the decorative labels of SDDM's Samaritan theme. The toggle doesn't touch it.
 
 ---
 

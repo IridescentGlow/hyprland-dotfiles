@@ -129,7 +129,6 @@
   },
   "memory": {
     "interval": 5,
-    "tooltip-format": "{used:0.1f} GiB of {total:0.1f} GiB  ({percentage}%)",
     "on-click": "kitty --title btop btop"
   },
   "temperature": {
@@ -140,8 +139,7 @@
   },
   "disk": {
     "interval": 30,
-    "path": "/",
-    "tooltip-format": "{used} used of {total} on {path}"
+    "path": "/"
   },
 
   "group/controls": {
@@ -155,9 +153,7 @@
     "format-ethernet": "󰌘",
     "format-disconnected": "󰤮",
     "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
-    "tooltip-format-wifi": "{essid}  {signalStrength}%\n  {bandwidthUpBytes}   {bandwidthDownBytes}\n{ipaddr}",
     "tooltip-format-ethernet": "{ifname}\n{ipaddr}",
-    "tooltip-format-disconnected": "Disconnected",
     "on-click": "~/.config/hypr/scripts/nmtui.sh"
   },
   "bluetooth": {

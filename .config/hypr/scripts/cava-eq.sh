@@ -3,14 +3,15 @@
 # current pywal palette (so it follows whatever wallpaper-sync.sh last set).
 # Any extra arguments are passed straight to cava.
 set -u
+. "$HOME/.config/hypr/jp/say.sh"   # say 日本語 English
 
 # --toggle: flip between the wallpaper gradient and plain white, live.
 white_flag="$HOME/.cache/cava-eq-white"
 if [ "${1:-}" = "--toggle" ]; then
-    if [ -e "$white_flag" ]; then rm -f "$white_flag"; msg="Cava: wallpaper colours"
-    else touch "$white_flag"; msg="Cava: plain white"; fi
+    if [ -e "$white_flag" ]; then rm -f "$white_flag"; msg="$(say "壁紙の色" "Cava: wallpaper colours")"
+    else touch "$white_flag"; msg="$(say "白" "Cava: plain white")"; fi
     "$0" --regen
-    notify-send "Visualizer" "$msg" -t 1200
+    notify-send "$(say "音楽波形" "Visualizer")" "$msg" -t 1200
     exit 0
 fi
 

@@ -45,34 +45,34 @@
     "title",
     "separator",
 
-    { "type": "os", "key": "基本 OS", "format": "{pretty-name} {arch}" }, // os_arch=on
-    { "type": "host", "key": "機種 Host" },
-    { "type": "kernel", "key": "核心 Kernel", "format": "{release}" }, // kernel_shorthand=on
-    { "type": "uptime", "key": "稼働 Uptime" }, // uptime_shorthand="tiny"
-    { "type": "packages", "key": "導入 Packages", "combined": true }, // package_managers="tiny"
-    { "type": "shell", "key": "外殻 Shell" }, // shell_path=off, shell_version=on (both fastfetch defaults)
+    { "type": "os", "key": "基本", "format": "{pretty-name} {arch}" }, // os_arch=on
+    { "type": "host", "key": "機種" },
+    { "type": "kernel", "key": "核心", "format": "{release}" }, // kernel_shorthand=on
+    { "type": "uptime", "key": "稼働" }, // uptime_shorthand="tiny"
+    { "type": "packages", "key": "導入", "combined": true }, // package_managers="tiny"
+    { "type": "shell", "key": "外殻" }, // shell_path=off, shell_version=on (both fastfetch defaults)
     {
       "type": "display",
-      "key": "解像 Resolution",
+      "key": "解像",
       "compactType": "original" // refresh_rate=off: "original" omits refresh rate
     },
-    { "type": "wm", "key": "画面 WM" },
-    { "type": "terminal", "key": "端末 Terminal" },
-    { "type": "cpu", "key": "演算 CPU" }, // see notes 5 and 6
-    { "type": "gpu", "key": "描画 GPU" }, // see note 2 (dedicated-only filter dropped)
+    { "type": "wm", "key": "画面" },
+    { "type": "terminal", "key": "端末" },
+    { "type": "cpu", "key": "演算" }, // see notes 5 and 6
+    { "type": "gpu", "key": "描画" }, // see note 2 (dedicated-only filter dropped)
     {
       "type": "memory",
-      "key": "記憶 Memory",
+      "key": "記憶",
       "format": "{used} / {total} ({percentage})" // memory_percent=on
     },
     {
       "type": "disk",
-      "key": "容量 Disk",
+      "key": "容量",
       "folders": "/" // disk_show=('/')
     },
     {
       "type": "battery",
-      "key": "電池 Battery",
+      "key": "電池",
       // Default format leads with the battery model name ("GAD-640"),
       // which is noise. Charge, state and time left are the useful bits.
       "format": "{capacity} [{status}] - {time-formatted} remaining"

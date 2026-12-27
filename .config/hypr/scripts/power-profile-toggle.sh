@@ -14,10 +14,12 @@
 # Deliberately no `set -e`: every failure path has to reach a notification
 # rather than dying silently, which is exactly how the old fan script failed.
 
+. "$HOME/.config/hypr/jp/say.sh"   # say 日本語 English
+
 set -uo pipefail
 
 notify() {
-    command -v notify-send >/dev/null && notify-send -t "$1" "Power profile" "$2"
+    command -v notify-send >/dev/null && notify-send -t "$1" "$(say "電源設定" "Power profile")" "$2"
 }
 
 fail() {
@@ -69,9 +71,9 @@ now=$(powerprofilesctl get 2>&1) || fail "could not confirm profile: $now"
 [ "$now" = "$next" ] || fail "asked for $next but the profile is $now"
 
 case "$now" in
-    power-saver) label="Power saver" ;;
-    balanced)    label="Balanced" ;;
-    performance) label="Performance" ;;
+    power-saver) label="$(say "省電力  " "")Power saver" ;;
+    balanced)    label="$(say "均衡  " "")Balanced" ;;
+    performance) label="$(say "高性能  " "")Performance" ;;
     *)           label="$now" ;;
 esac
 

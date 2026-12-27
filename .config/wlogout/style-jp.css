@@ -1,0 +1,3 @@
+/* Japanese mode (hypr/jp/jp.sh): wlogout's own style with larger labels. */
+@import url("/etc/wlogout/style.css");
+button { font-family: "Noto Sans CJK JP", sans-serif; font-weight: 900; font-size: 22px; }

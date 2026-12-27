@@ -12,20 +12,29 @@ BEGIN, END = "/* jp-text:begin (managed by hypr/jp/css.py; edits inside are over
 SMALL = '"Noto Sans CJK JP Black", "Noto Sans CJK JP", sans-serif'
 BIG = '"Dela Gothic One", "Noto Sans CJK JP Black", sans-serif'
 
-# Discord: attributes, not its generated class names, which change every update
-VESKTOP = """
-:root { --font-primary: "gg sans", "Noto Sans", "Noto Sans CJK JP", sans-serif !important; }
-[data-list-item-id$="___friends"] [class*="name_"]::before { content: "友達  "; }
-[data-list-item-id$="___nitro"] [class*="name_"]::before { content: "特典  "; }
-[data-list-item-id$="___shop"] [class*="name_"]::before { content: "商店  "; }
-[data-list-item-id$="___quests"] [class*="name_"]::before { content: "任務  "; }
-[data-list-item-id$="___message-requests"] [class*="name_"]::before { content: "申請  "; }
-[class*="privateChannelsHeaderContainer"] [class*="headerText"]::before { content: "私信  "; }
-[class*="membersGroup_"]::before { content: "仲間  "; }
-[data-list-item-id$="___friends"] [class*="name_"]::before, [data-list-item-id$="___nitro"] [class*="name_"]::before,
-[data-list-item-id$="___shop"] [class*="name_"]::before, [data-list-item-id$="___quests"] [class*="name_"]::before, [data-list-item-id$="___message-requests"] [class*="name_"]::before,
-[class*="privateChannelsHeaderContainer"] [class*="headerText"]::before, [class*="membersGroup_"]::before { font-family: %s; }
-""" % SMALL
+# Discord: attributes and the stable half of its class names (the other half
+# changes every update). Each label stands in for the English one, whose text is
+# shrunk to nothing; only places an icon or their position already explains.
+DISCORD = {
+    '[data-list-item-id$="___friends"] [class*="name_"]': ("友達", 16),
+    '[data-list-item-id$="___nitro"] [class*="name_"]': ("特典", 16),
+    '[data-list-item-id$="___shop"] [class*="name_"]': ("商店", 16),
+    '[data-list-item-id$="___quests"] [class*="name_"]': ("任務", 16),
+    '[data-list-item-id$="___message-requests"] [class*="name_"]': ("申請", 16),
+    '[class*="privateChannels"] [class*="searchBar"] button [class*="lineClamp1"]': ("会話を検索", 14),
+    '[class*="privateChannelsHeaderContainer"] [class*="headerText"]': ("個別会話", 14),
+    '[class*="nowPlayingColumn"] h2[class*="header_"]': ("活動中", 20),
+}
+VESKTOP = f"""
+:root {{ --font-primary: "gg sans", "Noto Sans", "Noto Sans CJK JP", sans-serif !important; }}
+{", ".join(DISCORD)} {{ font-size: 0 !important; }}
+{", ".join(k + " *" for k in DISCORD)} {{ font-size: 0 !important; }}
+{", ".join(k + "::before" for k in DISCORD)} {{ font-family: {SMALL}; }}
+""" + "".join(f'{k}::before {{ content: "{word}"; font-size: {px}px; }}\n' for k, (word, px) in DISCORD.items()) + f"""\
+[class*="privateChannelsHeaderContainer"] [class*="headerText"] {{ line-height: 18px !important; }}
+[class*="privateChannelsHeaderContainer"] [class*="headerText"]::before {{ width: auto !important; height: auto !important; flex: none !important; background: none !important; }}
+[class*="membersGroup_"]::before {{ content: "仲間  "; font-family: {SMALL}; }}
+"""
 
 FIREFOX = """
 @-moz-document url("about:newtab"), url("about:home") {

@@ -7,6 +7,7 @@
 # SHOT_DIR.
 #
 # Usage: screenshot.sh -m <window|region|output> [more hyprshot args]
+. "$HOME/.config/hypr/jp/say.sh"   # say 日本語 English
 set -u
 
 SHOT_DIR="$HOME/Pictures/screenshots"
@@ -43,4 +44,4 @@ if DEST=$("$SCRIPTS/save-dialog.py" "$SHOT_DIR" "$NAME" "Save screenshot"); then
     fi
 fi
 
-notify-send "Screenshot saved" "$SAVED" -t 3000 -i "$SAVED"
+notify-send "$(say "画面を保存" "Screenshot saved")" "$SAVED" -t 3000 -i "$SAVED"

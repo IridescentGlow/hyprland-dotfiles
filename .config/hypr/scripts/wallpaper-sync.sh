@@ -15,6 +15,7 @@
 #   waybar           -> restarted so it picks up the regenerated CSS
 #
 # Usage: wallpaper-sync.sh /path/to/image
+. "$HOME/.config/hypr/jp/say.sh"   # say 日本語 English
 set -u
 
 WALLPAPER="${1:-}"
@@ -178,4 +179,4 @@ python3 "$HOME/.config/hypr/lockscreen/lockdata.py" barcss > "$bright.tmp" && mv
 "$SCRIPTS/waybar-restart.sh" &
 
 wait
-notify-send "Wallpaper updated" "$(basename "$WALLPAPER")" -t 1500
+notify-send "$(say "壁紙を変更" "Wallpaper updated")" "$(basename "$WALLPAPER")" -t 1500
