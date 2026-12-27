@@ -3,6 +3,8 @@
 #   splash            default scene ($SPLASH_SCENE, else arch)
 #   splash <scene>    arch | arch3d | rose | blackhole | tux | darknet | breach | neuralink | classic
 #   splash custom FILE  animate your own image or ASCII art (then just `splash custom`)
+#   splash jp [on|off]  draw the scenes in Japanese characters or in ASCII
+#                     (Japanese also needs Japanese mode on: SUPER+ALT+J)
 #   splash stop       freeze the animation where it is
 #   splash list       show the scenes
 #
@@ -37,8 +39,9 @@ function splash {
   case $scene in
     stop) _splash_stop; return 0 ;;
     custom) if (( $# > 1 )); then python3 $_splash_py custom ${2:A} || return; fi ;;
+    jp) _splash_jp $2; return ;;
     list) python3 $_splash_py list; return ;;
-    -h|--help|help) print -r -- "usage: splash [arch|arch3d|rose|blackhole|tux|darknet|breach|neuralink|classic|custom FILE|stop|list]"; return 0 ;;
+    -h|--help|help) print -r -- "usage: splash [arch|arch3d|rose|blackhole|tux|darknet|breach|neuralink|classic|custom FILE|jp [on|off]|stop|list]"; return 0 ;;
   esac
   _splash_stop
   if [[ ! -t 1 || $TERM == (dumb|linux) ]]; then
@@ -63,6 +66,24 @@ function splash {
   add-zsh-hook precmd _splash_precmd
   add-zsh-hook zshexit _splash_stop
   _splash_guard_keys
+}
+
+# The mark means ASCII, so Japanese mode alone decides until `splash jp off`.
+# A splash that is playing picks the change up itself (see cmd_play).
+_splash_jp() {
+  local state=${XDG_STATE_HOME:-$HOME/.local/state} want=$1
+  [[ -n $want ]] || { [[ -e $state/splash-ascii ]] && want=on || want=off }
+  case $want in
+    on) rm -f $state/splash-ascii ;;
+    off) mkdir -p $state && : >| $state/splash-ascii ;;
+    *) print -ru2 -- "usage: splash jp [on|off]"; return 1 ;;
+  esac
+  if [[ $want == on && ! -e $state/jp-mode ]]; then
+    print -r -- "splash: Japanese characters, once Japanese mode is on (SUPER+ALT+J)"
+  else
+    print -r -- "splash: ${${want/#%on/Japanese characters}/#%off/ASCII}"
+  fi
+  setsid -f nice -n 10 python3 $_splash_py prerender </dev/null &>/dev/null
 }
 
 _splash_stop() {

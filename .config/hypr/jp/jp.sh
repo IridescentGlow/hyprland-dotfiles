@@ -56,6 +56,10 @@ apply() {
     sp="${sp%/}/Apps/xpui/wallpaper-sync"
     [ -d "$sp" ] && printf '{"jp": %s}\n' "$([ $m = jp ] && echo true || echo false)" > "$sp/jp.json"
 
+    # the splash scenes, so the next one starts at once
+    [ -f "$CONF/fastfetch/splash/splash.py" ] && \
+        setsid -f nice -n 10 python3 "$CONF/fastfetch/splash/splash.py" prerender </dev/null >/dev/null 2>&1
+
     pkill -USR2 -x waybar       # reloads its config and style in place
     return 0
 }

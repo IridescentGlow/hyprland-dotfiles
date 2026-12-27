@@ -10,7 +10,8 @@
     splash.py render --scene NAME [--rows N] [--text] [--png FILE]
         Render and cache a scene, optionally previewing it.
     splash.py prerender
-        Render every scene for the current palette (wallpaper-sync.sh).
+        Render every scene for the current palette (wallpaper-sync.sh, and
+        when the characters are switched between Japanese and ASCII).
 
 Scenes are rendered once per (scene, size, pywal palette) into ~/.cache/splash,
 so playback is only a loop of single os.write() calls.
@@ -32,6 +33,8 @@ import termios
 import time
 import unicodedata
 from pathlib import Path
+
+import jp
 
 VERSION = 1
 HERE = Path(__file__).resolve().parent
@@ -1914,19 +1917,22 @@ def crop_columns(frames):
     return [(chars[:, keep], rgb[:, keep]) for chars, rgb in frames]
 
 
-def cache_path(name, rows, pal=None):
+def cache_path(name, rows, pal=None, japanese=None):
     """Where a scene's frames for this size and palette live. Keyed on this file
     too, so editing a scene re-renders it."""
     _, stamp, _ = SCENES[name]
     pal = pal or load_palette()
     src = Path(__file__).read_bytes()
+    if jp.wanted() if japanese is None else japanese:
+        src += Path(jp.__file__).read_bytes()
     key = hashlib.sha1(repr((VERSION, name, rows, pal, stamp(), src)).encode()).hexdigest()[:12]
     return CACHE / f"{name}-{rows}-{key}.frames"
 
 
 def ensure_frames(name, rows, pal=None):
     pal = pal or load_palette()
-    path = cache_path(name, rows, pal)
+    japanese = jp.wanted()
+    path = cache_path(name, rows, pal, japanese)
     if path.exists():
         return path
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -1938,6 +1944,8 @@ def ensure_frames(name, rows, pal=None):
         fcntl.flock(lk, fcntl.LOCK_EX)
         if not path.exists():
             frames = crop_columns(SCENES[name][0](rows, pal))
+            if japanese:
+                frames = jp.japanise(name, frames)
             h, w = frames[0][0].shape
             body = "\n".join(row for chars, rgb in frames for row in encode(chars, rgb))
             tmp = path.with_suffix(f".tmp{os.getpid()}")
@@ -1945,7 +1953,7 @@ def ensure_frames(name, rows, pal=None):
             tmp.replace(path)
         lock.unlink(missing_ok=True)
     old = sorted(CACHE.glob("*.frames"), key=lambda p: p.stat().st_mtime, reverse=True)
-    for p in old[16:]:
+    for p in old[24:]:      # every scene, in Japanese and in ASCII
         p.unlink(missing_ok=True)
     return path
 
