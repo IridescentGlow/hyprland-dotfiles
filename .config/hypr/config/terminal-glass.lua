@@ -83,8 +83,8 @@ if hg then
     -- plain area up to `range` lighter becomes a fainter card; the rest stays solid.
     -- `opacity` = how dark the glass is: raise it if text is hard to read.
     -- shadows: the app draws wide soft shadows; they stay shadows on the glass.
-    -- Vesktop needs no key, it is see-through by itself. Browsers are left out on
-    -- purpose.
+    -- Zed and Vesktop need no key, they are see-through by themselves (Zed:
+    -- scripts/glass-apps.sh). Browsers are left out on purpose.
     -- Without the glass tag a window is not touched, so off is the app as it was.
     if hg.key then
         hg.key("^org\\.gnome\\.Nautilus$",     { colors = { 0x1d1d20, 0x222226, 0x252529, 0x28282a, 0x28282c, 0x2e2e32 }, shadows = true, opacity = 0.2 })
@@ -103,6 +103,7 @@ TerminalGlass = {
     script = "/home/Luminara/.config/hypr/scripts/terminal-glass.sh",
     marker = runtime .. "/terminal-glass.on",
     rofi   = "/home/Luminara/.config/rofi/generate_transparency.sh",
+    apps_sh = "/home/Luminara/.config/hypr/scripts/glass-apps.sh",
 
     -- Chroma rim on the glass, SUPER + SHIFT + ALT + G: the edge bends the
     -- backdrop harder and splits it, red strongest, green dimmer, blue faint,
@@ -153,7 +154,7 @@ TerminalGlass.rule = hl.window_rule({
 TerminalGlass.apps = hl.window_rule({
     name        = "app-glass",
     enabled     = false,
-    match       = { class = "^(com-cburch-logisim-.*|org\\.telegram\\.desktop|org\\.gnome\\.Nautilus|md\\.obsidian\\.Obsidian|discord|vesktop)$" },
+    match       = { class = "^(com-cburch-logisim-.*|dev\\.zed\\.Zed|org\\.telegram\\.desktop|org\\.gnome\\.Nautilus|md\\.obsidian\\.Obsidian|discord|vesktop)$" },
     tag         = (hg and hg.key) and "+hyprglass_enabled" or nil,
     opacity     = "1.0 0.85",
     rounding    = 18,
@@ -194,6 +195,11 @@ function TerminalGlass.set(on)
     if hg then hg.config({ layers = { enabled = on } }) end   -- swaync and rofi
     TerminalGlass.active = on
     hl.exec_cmd(TerminalGlass.rofi)   -- reads the marker written above
+    TerminalGlass.tell_apps()   -- Zed, likewise
+end
+
+function TerminalGlass.tell_apps()
+    hl.exec_cmd(TerminalGlass.apps_sh)
 end
 
 function TerminalGlass.toggle()
@@ -236,6 +242,7 @@ if was_on then
     TerminalGlass.set(true)
 else
     hl.exec_cmd(TerminalGlass.rofi)   -- a new login starts without glass
+    TerminalGlass.tell_apps()
 end
 
 local chroma_off = io.open(TerminalGlass.chroma.marker, "r")
