@@ -1,0 +1,743 @@
+diff --git a/Makefile b/Makefile
+index 0de90a7..02c5bdd 100644
+--- a/Makefile
++++ b/Makefile
+@@ -27,7 +27,7 @@ ifneq ($(shell $(CXX) --version 2>/dev/null | grep -c 'Free Software Foundation'
+ endif
+ 
+ TARGET = hyprglass.so
+-SOURCES = src/main.cpp src/LoadGuard.cpp src/GlassDecoration.cpp src/GlassPassElement.cpp src/GlassRenderer.cpp src/GlassLayerSurface.cpp src/GlassLayerPassElement.cpp src/GlassLayerCompositeElement.cpp src/BackgroundDamageObserver.cpp src/PluginConfig.cpp src/ShaderManager.cpp src/Diagnostics.cpp src/GlassSubsurfaceState.cpp src/GlassSubsurfacePassElement.cpp src/GlassSubsurfaceCompositeElement.cpp src/ItemHints.cpp src/MemfdLoad.cpp src/GlassSnapshotElement.cpp src/Frost.cpp src/Contour.cpp src/GeometryEvents.cpp src/SurfaceContrast.cpp src/ContrastMeter.cpp
++SOURCES = src/main.cpp src/LoadGuard.cpp src/GlassDecoration.cpp src/GlassPassElement.cpp src/GlassRenderer.cpp src/GlassLayerSurface.cpp src/GlassLayerPassElement.cpp src/GlassLayerCompositeElement.cpp src/BackgroundDamageObserver.cpp src/PluginConfig.cpp src/ShaderManager.cpp src/Diagnostics.cpp src/GlassSubsurfaceState.cpp src/GlassSubsurfacePassElement.cpp src/GlassSubsurfaceCompositeElement.cpp src/ItemHints.cpp src/MemfdLoad.cpp src/GlassSnapshotElement.cpp src/Frost.cpp src/Contour.cpp src/GeometryEvents.cpp src/SurfaceContrast.cpp src/ContrastMeter.cpp src/AppKey.cpp
+ OBJ = $(SOURCES:.cpp=.o)
+ HEADERS = $(wildcard src/*.hpp)
+ 
+diff --git a/src/AppKey.cpp b/src/AppKey.cpp
+new file mode 100644
+index 0000000..882bc56
+--- /dev/null
++++ b/src/AppKey.cpp
+@@ -0,0 +1,485 @@
++#include "AppKey.hpp"
++#include "GlassDecoration.hpp"
++#include "Globals.hpp"
++
++#include <algorithm>
++#include <GLES3/gl32.h>
++#include <hyprland/src/desktop/rule/windowRule/WindowRuleApplicator.hpp>
++#include <hyprland/src/desktop/view/window/Window.hpp>
++#include <hyprland/src/desktop/view/window/WindowEffectsController.hpp>
++#include <hyprland/src/desktop/view/window/WindowMetadata.hpp>
++#include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
++#include <hyprland/src/render/OpenGL.hpp>
++#include <hyprland/src/render/Renderer.hpp>
++#include <hyprland/src/render/pass/SurfacePassElement.hpp>
++#include <unordered_map>
++
++namespace AppKey {
++
++namespace {
++
++// Hyprland's own, and one question answered once for the whole window: is a chroma app
++// painting its screen right now? It changes over a moment after we tell it to, and may
++// have pages without any.
++constexpr const char* VERTEX = R"GLSL(
++#version 300 es
++precision highp float;
++uniform mat3 proj;
++in vec2 pos;
++in vec2 texcoord;
++out vec2 v_texcoord;
++flat out float painted;
++
++uniform sampler2D tex;
++uniform vec4  window;       // the window in uv: corner and size
++uniform vec3  keys[12];
++uniform bool  chroma;
++
++void main() {
++    gl_Position = vec4(proj * vec3(pos, 1.0), 1.0);
++    v_texcoord  = texcoord;
++    painted     = 1.0;
++    if (chroma) {
++        float hits = 0.0;
++        for (int i = 0; i < 96; i++) {
++            // an even spread that follows no row or column
++            vec2 at = fract(vec2(0.5) + float(i) * vec2(0.7548777, 0.5698403));
++            vec4 q  = textureLod(tex, window.xy + at * window.zw, 0.0);
++            vec3 d  = abs(q.rgb - keys[0]);
++            hits += q.a > 0.98 && max(d.r, max(d.g, d.b)) <= 1.1 / 255.0 ? 1.0 : 0.0;
++        }
++        painted = hits > 2.5 ? 1.0 : 0.0;
++    }
++}
++)GLSL";
++
++constexpr const char* FRAGMENT = R"GLSL(
++#version 300 es
++precision highp float;
++
++in vec2 v_texcoord;
++flat in float painted;      // see the vertex shader
++uniform sampler2D tex;      // the window as the app drew it, premultiplied
++uniform vec2  pixel;        // one framebuffer pixel in uv
++uniform vec3  keys[12];
++uniform int   keyCount;
++uniform bool  chroma;       // keys[0] is a green screen the app was told to paint
++uniform bool  shadows;      // the app draws soft shadows on its backgrounds
++uniform float keyOpacity;
++uniform float range;
++uniform float windowAlpha;
++layout(location = 0) out vec4 fragColor;
++
++const float EXACT = 1.1 / 255.0;
++const vec3  SHADE = vec3(5.0, 6.0, 7.0) / 255.0;    // what is left of a background
++
++float top(vec3 v) { return max(v.r, max(v.g, v.b)); }
++bool  same(vec3 a, vec3 b) { return top(abs(a - b)) <= EXACT; }
++vec3  tap(float x, float y, vec3 c) {
++    vec4 q = textureLod(tex, v_texcoord + vec2(x, y) * pixel, 0.0);
++    return q.a < 0.02 ? c : q.rgb / q.a;            // past the window's edge
++}
++// The least cover of something over background k that explains colour c, lighter or darker.
++float coverOver(vec3 c, vec3 k) {
++    return clamp(top(max((c - k) / max(1.0 - k, 0.004), (k - c) / max(k, 0.004))), 0.0, 1.0);
++}
++vec4 over(vec3 c, vec3 k, float cover) {
++    float rest = keyOpacity * (1.0 - cover);
++    return vec4(clamp(c - (1.0 - cover) * k, vec3(0.0), vec3(cover)) + SHADE * rest, cover + rest);
++}
++// The same on a card: `card` is what the card itself became, k the colour it had.
++vec4 onCard(vec3 c, vec3 k, vec4 card) {
++    float cover = coverOver(c, k);
++    return vec4(clamp(c - (1.0 - cover) * k, vec3(0.0), vec3(cover)), cover) + card * (1.0 - cover);
++}
++// Chroma: how much of the screen's own tint is left in a colour. White, grey and black
++// things over it, however thin, and shadows, keep both its shares alike. 0 = none, or
++// not the screen's tint.
++float tintLeft(vec3 c, vec3 k) {
++    vec2 share = vec2(c.g - c.r, c.b - c.r) / vec2(k.g - k.r, k.b - k.r);
++    float left = min(share.x, share.y);
++    return left > 0.03 && max(share.x, share.y) < 1.06 && abs(share.x - share.y) < 0.13 ? min(left, 1.0) : 0.0;
++}
++vec4 onScreen(vec3 c, vec3 k, float left) { return over(c, k, max(coverOver(c, k), 1.0 - left)); }
++
++void main() {
++    vec4 p = textureLod(tex, v_texcoord, 0.0);
++    vec3 c = p.rgb / max(p.a, 0.02);
++    vec4 solid = vec4(c, 1.0) * p.a * windowAlpha;
++    float scale = p.a * windowAlpha;
++    if (p.a < 0.02 || painted < 0.5) { fragColor = p * windowAlpha; return; }
++
++    vec3 n[8];
++    n[0] = tap(1.0, 0.0, c); n[1] = tap(-1.0, 0.0, c); n[2] = tap(0.0, 1.0, c); n[3] = tap(0.0, -1.0, c);
++
++    if (chroma) {
++        vec3 k = keys[0];
++        float left = tintLeft(c, k);
++        if (left > 0.0) { fragColor = onScreen(c, k, left) * scale; return; }
++        // The soft edge of something coloured: on one side is the screen or a card on it. If
++        // what lies across is wide (a cover, a button), the colour is so far on the way to it;
++        // a stroke of text is too thin to know its colour: the least cover that explains it.
++        const vec2 around[8] = vec2[8](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0),
++                                       vec2(1.0, 1.0), vec2(-1.0, -1.0), vec2(-1.0, 1.0), vec2(1.0, -1.0));
++        n[4] = tap(1.0, 1.0, c); n[5] = tap(-1.0, -1.0, c); n[6] = tap(-1.0, 1.0, c); n[7] = tap(1.0, -1.0, c);
++        vec3 near = k;
++        vec2 across = vec2(0.0);
++        for (int i = 0; i < 8; i++) {
++            float l = tintLeft(n[i], k);
++            if (l > left) { left = l; near = n[i]; across = -around[i]; }
++        }
++        if (left > 0.6) {
++            float cover = coverOver(c, near);
++            vec3  a = tap(across.x, across.y, c), b = tap(across.x * 2.0, across.y * 2.0, c), e = tap(across.x * 4.0, across.y * 4.0, c);
++            if (tintLeft(a, k) + tintLeft(b, k) + tintLeft(e, k) <= 0.0) {
++                vec3 way = b - near;
++                cover = clamp(max(cover, dot(c - near, way) / max(dot(way, way), 0.0001)), 0.0, 1.0);
++            }
++            fragColor = (vec4(clamp(c - (1.0 - cover) * near, vec3(0.0), vec3(cover)), cover) + onScreen(near, k, left) * (1.0 - cover)) * scale;
++            return;
++        }
++        // Inside a thin stroke of coloured text: the screen is a little further, on both sides.
++        vec3  l = tap(-2.5, 0.0, c), r = tap(2.5, 0.0, c), u = tap(0.0, -2.5, c), w = tap(0.0, 2.5, c);
++        float wide = min(tintLeft(l, k), tintLeft(r, k)), tall = min(tintLeft(u, k), tintLeft(w, k));
++        if (max(wide, tall) > 0.6) {
++            near = wide > tall ? l : u;
++            fragColor = onCard(c, near, onScreen(near, k, tintLeft(near, k))) * scale;
++            return;
++        }
++        // A plain or slowly changing area with a hint of another colour over the screen.
++        const float SMOOTH = 2.2 / 255.0;
++        if (max(max(top(abs(n[0] - c)), top(abs(n[1] - c))), max(top(abs(n[2] - c)), top(abs(n[3] - c)))) <= SMOOTH) {
++            float cover = coverOver(c, k);
++            if (cover < 0.25) { fragColor = over(c, k, cover) * scale; return; }
++        }
++        fragColor = solid;
++        return;
++    }
++
++    // Plain background, by far the most common: itself and around it one listed colour.
++    bool plain = same(n[0], c) && same(n[1], c) && same(n[2], c) && same(n[3], c);
++    if (plain) {
++        for (int i = 0; i < keyCount; i++)
++            if (same(c, keys[i])) { fragColor = over(c, c, 0.0) * scale; return; }
++    }
++
++    // Something on a background: text, a line, an edge. The background is the listed colour
++    // most of the pixels right next to it have; what is left over is what was painted.
++    n[4] = tap(2.0, 1.0, c); n[5] = tap(-2.0, -1.0, c); n[6] = tap(-1.0, 2.0, c); n[7] = tap(1.0, -2.0, c);
++    vec3  k    = vec3(0.0);
++    float most = 0.0;
++    for (int i = 0; i < keyCount; i++) {
++        float hits = same(c, keys[i]) ? 1.5 : 0.0;
++        for (int j = 0; j < 8; j++) hits += same(n[j], keys[i]) ? 1.0 : 0.0;
++        if (hits > most) { most = hits; k = keys[i]; }
++    }
++    if (most > 0.5) { fragColor = over(c, k, coverOver(c, k)) * scale; return; }
++
++    // A plain area a little lighter than a listed colour is a card, fainter glass; anything
++    // else is on a card if half of the pixels around it are one such colour.
++    vec3  card = c;
++    for (int j = 4; j < 8; j++) plain = plain && same(n[j], c);
++    float like = plain ? 8.0 : 0.0;
++    for (int i = 0; i < 4 && like < 4.0; i++) {
++        like = 0.0;
++        for (int j = 0; j < 8; j++) like += same(n[j], n[i]) ? 1.0 : 0.0;
++        card = n[i];
++    }
++    if (like > 3.5) {
++        float d = 2.0;
++        for (int i = 0; i < keyCount; i++) {
++            vec3 u = card - keys[i];
++            if (min(u.r, min(u.g, u.b)) >= -EXACT && top(u) < d) { d = top(u); k = keys[i]; }
++        }
++        if (d < range) {
++            vec4 glass = over(card, k, d / range);
++            fragColor  = (plain ? glass : onCard(c, card, glass)) * scale;
++            return;
++        }
++    }
++    // The far part of a soft shadow: a background, evenly darkened, changing slowly.
++    if (shadows) {
++        float step = max(max(top(abs(n[0] - c)), top(abs(n[1] - c))), max(top(abs(n[2] - c)), top(abs(n[3] - c))));
++        for (int i = 0; i < keyCount && step < 3.2 / 255.0; i++) {
++            vec3  left = c / keys[i];
++            float most = top(left), least = min(left.r, min(left.g, left.b));
++            if (most < 1.0 && most - least < 2.2 / (255.0 * keys[i].g)) {
++                fragColor = over(c, keys[i], 1.0 - (most + least) * 0.5) * scale;
++                return;
++            }
++        }
++    }
++    fragColor = solid;
++}
++)GLSL";
++
++constexpr std::string_view TAG_HOLD = "hyprglass_key_hold";
++
++struct SProgram {
++    SP<CShader> shader = makeShared<CShader>();
++    GLint       pixel = -1, keys = -1, keyCount = -1, keyOpacity = -1, range = -1, windowAlpha = -1, chroma = -1, shadows = -1, window = -1;
++    bool        ready = false, failed = false;
++};
++
++struct SScope {
++    Desktop::View::CWindow*         window = nullptr; // identity only
++    Render::CRenderPass*            pass   = nullptr;
++    CAppKeyElement::SData           end;
++};
++
++std::vector<SSpec>                                                         s_pending;
++std::vector<std::shared_ptr<const SSpec>>                                  s_specs;
++std::unordered_map<Desktop::View::CWindow*, std::shared_ptr<SWindowState>> s_states;
++std::unordered_map<std::string, std::shared_ptr<const SSpec>>              s_byClass; // memo of the regexes
++std::optional<SScope>                                                      s_scope;
++SProgram                                                                   s_program;
++
++const SProgram* program() {
++    if (s_program.ready)
++        return &s_program;
++    if (s_program.failed)
++        return nullptr;
++
++    if (!s_program.shader->createProgram(VERTEX + 1, FRAGMENT + 1, true, true)) {
++        s_program.failed = true;
++        HyprlandAPI::addNotification(PHANDLE, std::format("[{}] The app glass shader failed to compile, apps stay opaque", PLUGIN_NAME),
++                                     CHyprColor{1.0, 0.6, 0.2, 1.0}, 8000);
++        return nullptr;
++    }
++    const auto id         = s_program.shader->program();
++    s_program.pixel       = glGetUniformLocation(id, "pixel");
++    s_program.keys        = glGetUniformLocation(id, "keys[0]");
++    s_program.keyCount    = glGetUniformLocation(id, "keyCount");
++    s_program.keyOpacity  = glGetUniformLocation(id, "keyOpacity");
++    s_program.range       = glGetUniformLocation(id, "range");
++    s_program.windowAlpha = glGetUniformLocation(id, "windowAlpha");
++    s_program.chroma      = glGetUniformLocation(id, "chroma");
++    s_program.shadows     = glGetUniformLocation(id, "shadows");
++    s_program.window      = glGetUniformLocation(id, "window");
++    s_program.ready       = true;
++    return &s_program;
++}
++
++std::shared_ptr<const SSpec> specFor(const PHLWINDOW& window) {
++    const auto& name = window->metadata().appID();
++    if (const auto it = s_byClass.find(name); it != s_byClass.end())
++        return it->second;
++
++    std::shared_ptr<const SSpec> found;
++    for (const auto& spec : s_specs) {
++        if (std::regex_search(name, spec->regex))
++            found = spec; // the last entry wins, like window rules
++    }
++    return s_byClass[name] = found;
++}
++
++// `solid`: nothing to see through to. Such a window keeps the background it drew, but a chroma
++// one was told to paint an odd colour: that still has to become a plain dark. A window without
++// glass is left alone altogether; TAG_HOLD marks one that just lost it, whose app may still be
++// painting the odd colour.
++std::shared_ptr<const SSpec> wanted(const PHLWINDOW& window, bool decorated, bool& solid) {
++    if (s_specs.empty() || !window)
++        return nullptr;
++    const auto spec = specFor(window);
++    if (!spec || spec->colors.empty() || s_program.failed || window->effects().hasActiveTransformers())
++        return nullptr;
++    const auto* decoration = glassDecorationFor(window);
++    const bool  glass      = decoration && decoration->isGlassEnabled();
++    if (!glass && !(spec->chroma && window->m_ruleApplicator && window->m_ruleApplicator->m_tagKeeper.isTagged(std::string(TAG_HOLD))))
++        return nullptr;
++    // not decorated: one window captured or shared, no glass is drawn under it
++    solid = !decorated || !glass ||
++        Fullscreen::controller()->getFullscreenModes(window).internal == Fullscreen::FSMODE_FULLSCREEN;
++    return solid && !spec->chroma ? nullptr : spec;
++}
++
++GLuint fbId(const SP<Render::IFramebuffer>& framebuffer) {
++    return dynamic_cast<Render::GL::CGLFramebuffer*>(framebuffer.get())->getFBID();
++}
++
++void closeScope(AddFn add) {
++    auto scope = std::move(*s_scope);
++    s_scope.reset();
++    add(scope.pass, makeUnique<CAppKeyElement>(std::move(scope.end)));
++}
++
++} // namespace
++
++void beginReload() {
++    s_pending.clear();
++}
++
++void addPending(SSpec&& spec) {
++    s_pending.push_back(std::move(spec));
++}
++
++void commitPending() {
++    s_specs.clear();
++    s_byClass.clear();
++    for (auto& spec : s_pending)
++        s_specs.push_back(std::make_shared<const SSpec>(std::move(spec)));
++    s_pending.clear();
++}
++
++bool onPassAdd(Render::CRenderPass* pass, UP<IPassElement>& el, AddFn add) {
++    if (!s_scope && s_specs.empty())
++        return false;
++
++    CSurfacePassElement* surface = el && el->type() == EK_SURFACE ? static_cast<CSurfacePassElement*>(el.get()) : nullptr;
++    if (surface && (surface->m_data.popup || !surface->m_data.pWindow))
++        surface = nullptr;
++
++    if (s_scope && (!surface || surface->m_data.pWindow.get() != s_scope->window || pass != s_scope->pass))
++        closeScope(add);
++    if (!surface)
++        return false;
++
++    auto& data = surface->m_data;
++    if (!s_scope) {
++        const auto monitor = data.pMonitor.lock();
++        bool       solid   = false;
++        const auto spec    = monitor ? wanted(data.pWindow, data.decorate, solid) : nullptr;
++        if (!spec)
++            return false;
++
++        auto& state = s_states[data.pWindow.get()];
++        if (!state || state->window.expired())
++            state = std::make_shared<SWindowState>(SWindowState{.window = data.pWindow});
++
++        // The end's box holds the begin's: the pass must never keep the redirect and drop its end.
++        const CBox box = CBox{data.pos.x - monitor->m_position.x, data.pos.y - monitor->m_position.y, data.w, data.h};
++        CAppKeyElement::SData begin{.state = state, .spec = spec, .box = box.copy().expand(32), .window = box, .alpha = std::clamp(data.alpha * data.fadeAlpha, 0.0f, 1.0f), .solid = solid};
++        auto                  end = begin;
++        end.box                   = box.copy().expand(34);
++        end.end                   = true;
++        s_scope                   = SScope{.window = data.pWindow.get(), .pass = pass, .end = std::move(end)};
++        add(pass, makeUnique<CAppKeyElement>(std::move(begin)));
++    }
++
++    // The window's opacity is applied once, at the end. Not quite 1: an opaque surface
++    // would make the pass skip the glass and the wallpaper under it. Rounds to 1 in 8 bits.
++    data.alpha     = 0.999f;
++    data.fadeAlpha = 1.0f;
++    data.blur      = false;
++    add(pass, std::move(el));
++    return true;
++}
++
++void onFrameBegin() {
++    s_scope.reset();
++    std::erase_if(s_states, [](const auto& entry) { return entry.second->window.expired(); });
++}
++
++void shutdown() {
++    s_scope.reset();
++    s_states.clear();
++    s_specs.clear();
++    s_pending.clear();
++    s_byClass.clear();
++    s_program.shader->destroy();
++    s_program = {};
++}
++
++} // namespace AppKey
++
++using namespace AppKey;
++
++std::vector<UP<IPassElement>> CAppKeyElement::draw(Render::CRenderContext& ctx) {
++    if (m_data.end)
++        end(ctx);
++    else
++        begin(ctx);
++    return {};
++}
++
++void CAppKeyElement::begin(Render::CRenderContext& ctx) {
++    auto&      state   = *m_data.state;
++    const auto target  = ctx.m_data.currentFB;
++    const auto monitor = ctx.m_data.pMonitor.lock();
++    state.redirected   = false;
++    if (!target || !monitor || !program())
++        return;
++
++    // One framebuffer per window, as large as the monitor's: outside this frame's
++    // damage it still holds the window, which the shader looks at around each pixel.
++    const auto format = monitor->useFP16() ? target->m_drmFormat : DRM_FORMAT_ARGB8888;
++    bool       fresh  = false;
++    if (!state.framebuffer)
++        state.framebuffer = g_pHyprRenderer->createFB("hyprglass-app-key");
++    if (state.framebuffer->m_size != target->m_size || state.framebuffer->m_drmFormat != format) {
++        state.framebuffer->alloc(static_cast<int>(target->m_size.x), static_cast<int>(target->m_size.y), format);
++        fresh = true;
++    }
++
++    state.saved          = target;
++    ctx.m_data.currentFB = state.framebuffer;
++    g_pHyprOpenGL->bindFramebuffer(GL_FRAMEBUFFER, fbId(state.framebuffer));
++
++    const std::array<GLfloat, 4> clear{0.0f, 0.0f, 0.0f, 0.0f};
++    if (fresh) {
++        g_pHyprOpenGL->disableScissor();
++        glClearBufferfv(GL_COLOR, 0, clear.data());
++    } else {
++        ctx.m_data.damage.forEachRect([&](const auto& rect) {
++            g_pHyprOpenGL->scissor(ctx, &rect, ctx.m_data.transformDamage);
++            glClearBufferfv(GL_COLOR, 0, clear.data());
++        });
++        g_pHyprOpenGL->disableScissor();
++    }
++    state.redirected = true;
++}
++
++void CAppKeyElement::end(Render::CRenderContext& ctx) {
++    auto& state = *m_data.state;
++    if (state.saved) {
++        ctx.m_data.currentFB = state.saved;
++        g_pHyprOpenGL->bindFramebuffer(GL_FRAMEBUFFER, fbId(state.saved));
++        state.saved.reset();
++    }
++    if (!state.redirected)
++        return;
++    state.redirected = false;
++
++    const auto* shader = program();
++    if (!shader)
++        return;
++
++    const auto size   = state.framebuffer->m_size;
++    auto       matrix = g_pHyprRenderer->projectBoxToTarget(ctx, CBox{{}, size});
++    const auto active = g_pHyprOpenGL->useShader(shader->shader);
++    active->setUniformMatrix3fv(SHADER_PROJ, 1, GL_TRUE, matrix.getMatrix());
++    active->setUniformInt(SHADER_TEX, 0);
++
++    const auto count = std::min(m_data.spec->colors.size(), MAX_COLORS);
++    glUniform2f(shader->pixel, 1.0f / static_cast<float>(size.x), 1.0f / static_cast<float>(size.y));
++    glUniform3fv(shader->keys, static_cast<GLsizei>(count), m_data.spec->colors.front().data());
++    glUniform1i(shader->keyCount, static_cast<GLint>(count));
++    glUniform1f(shader->keyOpacity, m_data.solid ? 1.0f : m_data.spec->opacity);
++    glUniform1f(shader->range, m_data.spec->range);
++    glUniform1f(shader->windowAlpha, m_data.alpha);
++
++    glUniform1i(shader->chroma, m_data.spec->chroma ? 1 : 0);
++    glUniform1i(shader->shadows, m_data.spec->shadows ? 1 : 0);
++    if (const auto monitor = ctx.m_data.pMonitor.lock()) {
++        const CBox box = m_data.window.copy().scale(monitor->m_scale);
++        glUniform4f(shader->window, static_cast<float>(box.x / size.x), static_cast<float>(box.y / size.y), static_cast<float>(box.w / size.x),
++                    static_cast<float>(box.h / size.y));
++    }
++
++    g_pHyprOpenGL->setActiveTexture(GL_TEXTURE0);
++    const auto texture = state.framebuffer->getTexture();
++    texture->bind();
++    texture->setTexParameter(GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++    texture->setTexParameter(GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++
++    g_pHyprOpenGL->blend(true);
++    g_pHyprOpenGL->blendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
++    glBindVertexArray(active->getUniformLocation(SHADER_SHADER_VAO));
++    ctx.m_data.damage.forEachRect([&](const auto& rect) {
++        g_pHyprOpenGL->scissor(ctx, &rect, ctx.m_data.transformDamage);
++        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++    });
++    g_pHyprOpenGL->disableScissor();
++    glBindVertexArray(0);
++    texture->unbind();
++}
+diff --git a/src/AppKey.hpp b/src/AppKey.hpp
+new file mode 100644
+index 0000000..307ad4e
+--- /dev/null
++++ b/src/AppKey.hpp
+@@ -0,0 +1,86 @@
++#pragma once
++
++#include <array>
++#include <hyprland/src/desktop/DesktopTypes.hpp>
++#include <hyprland/src/render/Framebuffer.hpp>
++#include <hyprland/src/render/pass/Pass.hpp>
++#include <hyprland/src/render/pass/PassElement.hpp>
++#include <hyprland/src/render/Shader.hpp>
++#include <memory>
++#include <regex>
++#include <string>
++#include <vector>
++
++// App glass (local addition, hg.key()): most apps cannot draw a see-through
++// background, so their glass would sit behind an opaque window. For a window with
++// a key, its surfaces are drawn into a framebuffer of its own, and that is drawn
++// over the glass with the app's flat background colours taken out: the key colour
++// goes down to `opacity`, what is painted over it (text, rules, light cards) keeps
++// exactly the coverage it had, and pictures and video stay opaque. An app whose
++// theme is ours can be told to paint one odd colour (`chroma`): then its tint alone
++// tells background from content, as with a green screen. Only windows that have
++// glass are keyed, so it follows the glass switch.
++namespace AppKey {
++
++inline constexpr size_t MAX_COLORS = 12;
++
++struct SSpec {
++    std::string                       pattern; // class, ECMAScript regex
++    std::regex                        regex;
++    std::vector<std::array<float, 3>> colors;
++    float                             opacity = 0.15f; // of the background colour that stays
++    float                             range   = 0.35f; // how much lighter than a key a plain area may be and still be glass
++    bool                              chroma  = false; // one colour, painted by the app for this: see the shader
++    bool                              shadows = false; // the app draws wide soft shadows: they stay shadows
++};
++
++struct SWindowState {
++    PHLWINDOWREF             window;
++    SP<Render::IFramebuffer> framebuffer;
++    SP<Render::IFramebuffer> saved; // currentFB while redirected
++    bool                     redirected = false;
++};
++
++// hg.key() entries: collected while the config is parsed, then put in place
++void beginReload();
++void addPending(SSpec&& spec);
++void commitPending();
++
++using AddFn = void (*)(Render::CRenderPass*, UP<IPassElement>&&);
++
++// From the CRenderPass::add hook, for every element: puts a keyed window's
++// surfaces between a begin and an end element. True when it queued `el` itself.
++bool onPassAdd(Render::CRenderPass* pass, UP<IPassElement>& el, AddFn add);
++
++void onFrameBegin(); // drops the state of closed windows
++void shutdown();
++
++} // namespace AppKey
++
++class CAppKeyElement : public IPassElement {
++  public:
++    struct SData {
++        std::shared_ptr<AppKey::SWindowState> state;
++        std::shared_ptr<const AppKey::SSpec>  spec;
++        CBox                                  box; // monitor-local logical, with a margin
++        CBox                                  window;
++        float                                 alpha = 1.0f;
++        bool                                  solid = false;
++        bool                                  end   = false;
++    };
++
++    explicit CAppKeyElement(SData data) : m_data(std::move(data)) {}
++    ~CAppKeyElement() override = default;
++
++    std::vector<UP<IPassElement>>     draw(Render::CRenderContext& ctx) override;
++    [[nodiscard]] bool                needsLiveBlur(Render::CRenderContext&) override { return false; }
++    [[nodiscard]] bool                needsPrecomputeBlur(Render::CRenderContext&) override { return false; }
++    [[nodiscard]] std::optional<CBox> boundingBox(Render::CRenderContext&) override { return m_data.box; }
++    [[nodiscard]] const char*         passName() override { return "CAppKeyElement"; }
++    [[nodiscard]] ePassElementType    type() override { return EK_CUSTOM; }
++
++  private:
++    void  begin(Render::CRenderContext& ctx);
++    void  end(Render::CRenderContext& ctx);
++    SData m_data;
++};
+diff --git a/src/PluginConfig.cpp b/src/PluginConfig.cpp
+index e01e9c6..9bba746 100644
+--- a/src/PluginConfig.cpp
++++ b/src/PluginConfig.cpp
+@@ -1,4 +1,5 @@
+ #include "PluginConfig.hpp"
++#include "AppKey.hpp"
+ #include "BuiltInPresets.hpp"
+ #include "GlassDecoration.hpp"
+ #include "Globals.hpp"
+@@ -34,6 +35,7 @@ static void addConfigValue(HANDLE handle, const char* name, Default defaultValue
+ static int handleLuaPreset(lua_State* L);
+ static int handleLuaLayer(lua_State* L);
+ static int handleLuaConfig(lua_State* L);
++static int handleLuaKey(lua_State* L);
+ 
+ std::optional<ELayerMaskMode> parseLayerMaskMode(std::string_view value) {
+     if (value == "auto")   return ELayerMaskMode::AUTO;
+@@ -264,6 +266,7 @@ void registerConfig(HANDLE handle) {
+     HyprlandAPI::addLuaFunction(handle, "hyprglass", "preset", handleLuaPreset);
+     HyprlandAPI::addLuaFunction(handle, "hyprglass", "layer", handleLuaLayer);
+     HyprlandAPI::addLuaFunction(handle, "hyprglass", "config", handleLuaConfig);
++    HyprlandAPI::addLuaFunction(handle, "hyprglass", "key", handleLuaKey);
+ }
+ 
+ // ── Config pointer initialization ────────────────────────────────────────────
+@@ -1020,6 +1023,61 @@ static void readSurfaceGlassSettings(lua_State* L, int tableIdx, const std::stri
+     lua_pop(L, 1);
+ }
+ 
++// hg.key("^firefox$", { colors = { 0x1c1b22 }, opacity = 0.15, range = 0.35 }): see AppKey.hpp
++static int handleLuaKey(lua_State* L) {
++    s_hyprglassCalledThisReload = true;
++
++    if (lua_gettop(L) < 2 || !lua_isstring(L, 1) || !lua_istable(L, 2)) {
++        reportLuaError(L, "key", "expects a window class and a table: hg.key(\"^firefox$\", { colors = { 0x1c1b22 } })");
++        return 0;
++    }
++
++    AppKey::SSpec spec;
++    spec.pattern = lua_tostring(L, 1);
++    try {
++        spec.regex = std::regex(spec.pattern, std::regex::ECMAScript | std::regex::optimize);
++    } catch (const std::regex_error&) {
++        reportLuaError(L, "key", std::format("'{}' is not a valid regular expression", spec.pattern));
++        return 0;
++    }
++
++    lua_getfield(L, 2, "colors");
++    if (lua_istable(L, -1)) {
++        for (lua_Integer i = 1; spec.colors.size() < AppKey::MAX_COLORS; i++) {
++            lua_geti(L, -1, i);
++            const bool more = lua_isinteger(L, -1);
++            if (more) {
++                const auto rgb = static_cast<uint32_t>(lua_tointeger(L, -1));
++                spec.colors.push_back({((rgb >> 16) & 0xFF) / 255.0f, ((rgb >> 8) & 0xFF) / 255.0f, (rgb & 0xFF) / 255.0f});
++            }
++            lua_pop(L, 1);
++            if (!more)
++                break;
++        }
++    }
++    lua_pop(L, 1);
++    if (spec.colors.empty())
++        reportLuaError(L, "key", std::format("'{}' needs colors = {{ 0xrrggbb, ... }}", spec.pattern));
++
++    const auto number = [L](const char* name, float fallback, float low, float high) {
++        lua_getfield(L, 2, name);
++        const float value = lua_isnumber(L, -1) ? static_cast<float>(lua_tonumber(L, -1)) : fallback;
++        lua_pop(L, 1);
++        return value >= low ? std::min(value, high) : low; // a NaN reads as the lowest
++    };
++    spec.opacity = number("opacity", spec.opacity, 0.0f, 1.0f);
++    spec.range   = number("range", spec.range, 0.02f, 1.0f);
++    lua_getfield(L, 2, "chroma");
++    spec.chroma = lua_toboolean(L, -1);
++    lua_pop(L, 1);
++    lua_getfield(L, 2, "shadows");
++    spec.shadows = lua_toboolean(L, -1);
++    lua_pop(L, 1);
++
++    AppKey::addPending(std::move(spec));
++    return 0;
++}
++
+ static int handleLuaLayer(lua_State* L) {
+     s_hyprglassCalledThisReload = true;
+ 
+@@ -1077,6 +1135,7 @@ static void clearPendingLayers() {
+ void beginConfigReload() {
+     clearPendingPresets();
+     clearPendingLayers();
++    AppKey::beginReload();
+     s_hyprglassCalledThisReload = false;
+ }
+ 
+@@ -1105,6 +1164,7 @@ static void mergeSurfaceGlassSettings(SSurfaceGlassSettings& target, const SSurf
+ 
+ void commitPendingLayers() {
+     if (!g_pGlobalState || keepCommittedState()) return;
++    AppKey::commitPending();
+     resetLayerNamespaces();
+     for (const auto& entry : s_pendingLayers) {
+         if (entry.exclude) {
+diff --git a/src/main.cpp b/src/main.cpp
+index fba7d80..9d23385 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,3 +1,4 @@
++#include "AppKey.hpp"
+ #include "BackgroundDamageObserver.hpp"
+ #include "Diagnostics.hpp"
+ #include "GeometryEvents.hpp"
+@@ -299,6 +300,7 @@ static void onRenderStage(const Event::SRenderStageEvent event) {
+             // which emits no RENDER_PRE_WINDOWS
+             ++g_pGlobalState->frameSerial;
+             g_pGlobalState->dedupe.reset();
++            AppKey::onFrameBegin();
+             if (const auto monitor = event.monitor)
+                 Diagnostics::recordFrame(monitor->m_id);
+             // Subsurface item glass has no per-surface destroy signal to hang
+@@ -673,6 +675,9 @@ static void bracketLayerPopup(Render::CRenderPass* pass, UP<IPassElement>&& el)
+ }
+ 
+ static void hkRenderPassAdd(Render::CRenderPass* pass, UP<IPassElement>&& el) {
++    if (AppKey::onPassAdd(pass, el, callOriginalRenderPassAdd))
++        return;
++
+     // Hot path: every pass element of every kind (windows, layers, popups,
+     // rects, cursors, snapshots...), on every monitor, every frame, funnels
+     // through here — whether or not item glass is used anywhere. The
+@@ -1138,6 +1143,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
+     pass.removeAllOfType("CGlassSubsurfacePassElement");
+     pass.removeAllOfType("CGlassSubsurfaceCompositeElement");
+     pass.removeAllOfType("CGlassSnapshotElement");
++    pass.removeAllOfType("CAppKeyElement");
+     g_pGlobalState->backgroundSnapshots.clear();
+ 
+     Diagnostics::shutdown();
+@@ -1158,6 +1164,7 @@ APICALL EXPORT void PLUGIN_EXIT() {
+         g_pGlobalState->renderPassAddHook = nullptr;
+     }
+ 
++    AppKey::shutdown();
+     g_pGlobalState->popupScope.reset();
+     g_pGlobalState->layerSurfaces.clear();
+     g_pGlobalState->subsurfaceGlass.clear();
