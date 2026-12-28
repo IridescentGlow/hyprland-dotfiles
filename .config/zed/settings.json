@@ -37,4 +37,27 @@
     "light": "One Light",
     "dark": "Transparent Prism",
   },
+  // The folder title is clear like the rest, so it must not float over the files.
+  "project_panel": { "sticky_scroll": true },
+  // Liquid glass: Hyprland draws it behind the window, so the theme steps back.
+  // hypr/scripts/glass-apps.sh renames the entry to switch it off with the glass.
+  "theme_overrides": {
+    "Transparent Prism (glass off)": {
+      "background.appearance": "transparent",
+      "background": "#05060726",
+      "surface.background": "#0506074d",
+      "elevated_surface.background": "#0a0b0dcc",
+      "title_bar.background": "#00000000",
+      "title_bar.inactive_background": "#00000000",
+      "status_bar.background": "#00000000",
+      "panel.overlay_background": "#00000000",
+      "text.muted": "#b4b1ba",
+      "ignored": "#96939c",
+      "editor.line_number": "#8b8891",
+      "syntax": {
+        "comment": { "color": "#a09da6", "font_style": "italic" },
+        "comment.doc": { "color": "#a09da6", "font_style": "italic" }
+      }
+    }
+  },
 }
