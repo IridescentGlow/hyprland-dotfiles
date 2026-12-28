@@ -125,9 +125,18 @@ Apple-style liquid glass on kitty (and, with the same toggle, swaync, Rofi's app
 
 While glass is on, terminals lose their border, show focus by opacity (`1.0` / `0.7`) and kitty's background drops to `0.15`; window shadows go fully transparent (HyprGlass draws through Hyprland's shadow pass, so they can't be removed outright). Off puts everything back. Both states survive config reloads until logout.
 
-**Install / after every Hyprland update:** `~/.config/hypr/scripts/hyprglass-build.sh`. It builds the HyprGlass release pinned to the running Hyprland against the system headers (no sudo, no hyprpm), applies `hyprglass-chroma-warp.patch`, installs to `~/.local/lib/hyprland/hyprglass.so` and reloads. Needs `git`, `make`, `gcc`, `jq`. Until it's run, an outdated build pauses itself and `SUPER + ALT + G` falls back to Hyprland's own `acrylic` blur.
+**Install / after every Hyprland update:** `~/.config/hypr/scripts/hyprglass-build.sh`. It builds the HyprGlass release pinned to the running Hyprland against the system headers (no sudo, no hyprpm), applies `hyprglass-chroma-warp.patch` and `hyprglass-app-glass.patch`, installs to `~/.local/lib/hyprland/hyprglass.so` and reloads. Needs `git`, `make`, `gcc`, `jq`. Until it's run, an outdated build pauses itself and `SUPER + ALT + G` falls back to Hyprland's own `acrylic` blur.
 
 Tuning lives in `config/terminal-glass.lua` (`chroma.warp`, `chroma.speed`, `chroma.fps`). The rim redraws glass terminals at 30 fps only while they're on screen; off, it costs nothing.
+
+### Glass behind apps
+
+The same toggle puts glass behind Files, Zed, Spotify, Logisim, Telegram, Obsidian, Discord and Vesktop. Most apps can't draw a see-through background, so `hyprglass-app-glass.patch` takes theirs out: `hg.key("window class", { colors = { 0x1d1d20 }, opacity = 0.2 })` in `config/terminal-glass.lua` lists an app's background colours, and those turn to glass while text, shadows and cards keep their exact coverage and pictures stay solid. Off, the windows aren't touched at all.
+
+- **Add an app:** its class from `hyprctl clients`, its background colours from a screenshot (up to 12), one `hg.key` line, and its class in the `app-glass` rule. Raise `opacity` if text is hard to read. Try it on a bright wallpaper.
+- **Zed** has a see-through theme instead: `theme_overrides` in its `settings.json`, for the *Transparent Prism* theme. `scripts/glass-apps.sh` switches it.
+- **Spotify** needs [Spicetify](https://spicetify.app) with the DribbblishDynamic theme and the extension in `.config/spicetify/Extensions`. Its glass mode paints one flat green that the plugin keys out like a green screen.
+- **Cost:** some GPU while a glass window scrolls, nothing while it is still.
 
 ---
 
