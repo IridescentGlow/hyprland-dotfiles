@@ -7,16 +7,18 @@
 # needs neither sudo nor hyprpm. Which HyprGlass release goes with which
 # Hyprland comes from the pins in the repo's hyprpm.toml.
 #
-# Our one change to upstream, the animated iridescent rim (`chroma_warp`), is
-# the patch next to this script; it is applied to every build. If a new
-# release changed the code it touches, the build stops here instead of
-# installing a plugin without it (the old one keeps working meanwhile).
+# Our two changes to upstream are the patches next to this script, applied to
+# every build in this order: the animated iridescent rim (`chroma_warp`), and
+# app glass (`hg.key`: an app's flat background colour becomes glass). If a new
+# release changed the code they touch, the build stops here instead of
+# installing a plugin without them (the old one keeps working meanwhile).
 set -euo pipefail
 
 REPO=https://github.com/hyprnux/hyprglass
 SRC="$HOME/.local/src/hyprglass"   # a build checkout: local changes in it are discarded
 DEST="$HOME/.local/lib/hyprland/hyprglass.so"   # loaded by config/terminal-glass.lua
-PATCH="$(dirname "$(readlink -f "$0")")/hyprglass-chroma-warp.patch"
+HERE=$(dirname "$(readlink -f "$0")")
+PATCHES=("$HERE/hyprglass-chroma-warp.patch" "$HERE/hyprglass-app-glass.patch")
 
 [ -d "$SRC/.git" ] || git clone -q "$REPO" "$SRC"
 git -C "$SRC" fetch -q --tags origin
@@ -29,12 +31,15 @@ if [ -z "$pin" ]; then
 fi
 
 git -C "$SRC" checkout -q -f --detach "$pin"
+git -C "$SRC" clean -qfd src   # files an earlier patch added
 release=$(git -C "$SRC" describe --tags --always | sed 's/^v//')
-if ! git -C "$SRC" apply "$PATCH"; then
-    echo "hyprglass-build: the chroma_warp patch no longer applies to HyprGlass $release; nothing installed." >&2
-    exit 1
-fi
-release="$release+chromawarp"
+for patch in "${PATCHES[@]}"; do
+    if ! git -C "$SRC" apply "$patch"; then
+        echo "hyprglass-build: $(basename "$patch") no longer applies to HyprGlass $release; nothing installed." >&2
+        exit 1
+    fi
+done
+release="$release+chromawarp+appglass"
 make -C "$SRC" clean >/dev/null
 make -C "$SRC" -j"$(nproc)" HYPRGLASS_VERSION="$release"
 
