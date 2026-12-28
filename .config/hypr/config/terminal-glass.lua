@@ -1,4 +1,4 @@
--- Liquid-glass terminals and swaync, toggled with SUPER + ALT + G
+-- Liquid-glass terminals, apps, swaync and rofi, toggled with SUPER + ALT + G
 -- (scripts/terminal-glass.sh).
 --
 -- Glass = the HyprGlass plugin (github.com/hyprnux/hyprglass, built and
@@ -75,6 +75,20 @@ if hg then
         dark                = { brightness = 1.05, contrast = 1.0, tint_color = 0x10101024 },
     })
     hg.layer("rofi", { preset = "rofi", mask_threshold = 0.02 })
+
+    -- Apps. Most can't draw a see-through background, so ours is taken out for
+    -- them (our patch, scripts/hyprglass-app-glass.patch): in these windows the
+    -- listed background colours turn to glass, exactly these and nothing near them.
+    -- What is drawn over them (text, lines, shadows) keeps its exact coverage, a
+    -- plain area up to `range` lighter becomes a fainter card; the rest stays solid.
+    -- `opacity` = how dark the glass is: raise it if text is hard to read.
+    -- shadows: the app draws wide soft shadows; they stay shadows on the glass.
+    -- Browsers are left out on purpose.
+    -- Without the glass tag a window is not touched, so off is the app as it was.
+    if hg.key then
+        hg.key("^org\\.gnome\\.Nautilus$",     { colors = { 0x1d1d20, 0x222226, 0x252529, 0x28282a, 0x28282c, 0x2e2e32 }, shadows = true, opacity = 0.2 })
+        hg.key("^com-cburch-logisim-",        { colors = { 0x2b2b2b, 0x303234, 0x303338, 0x3c3f41, 0x46494b, 0x4e5052 }, opacity = 0.45 })
+    end
 end
 
 local runtime = os.getenv("XDG_RUNTIME_DIR") or "/tmp"
@@ -130,6 +144,18 @@ TerminalGlass.rule = hl.window_rule({
     border_size = 0,
 })
 
+-- The apps' glass: as the terminals', but they fade less when unfocused, since
+-- there is more to read in them. Fullscreen (a film, a talk) stays solid.
+TerminalGlass.apps = hl.window_rule({
+    name        = "app-glass",
+    enabled     = false,
+    match       = { class = "^(com-cburch-logisim-.*|org\\.gnome\\.Nautilus)$" },
+    tag         = (hg and hg.key) and "+hyprglass_enabled" or nil,
+    opacity     = "1.0 0.85",
+    rounding    = 18,
+    border_size = 0,
+})
+
 local function snapshot(tbl, prefix)
     local out = {}
     for k, v in pairs(tbl) do
@@ -158,6 +184,9 @@ function TerminalGlass.set(on)
         os.remove(TerminalGlass.marker)
     end
     TerminalGlass.rule:set_enabled(on)
+    if hg and hg.key then
+        TerminalGlass.apps:set_enabled(on)
+    end
     if hg then hg.config({ layers = { enabled = on } }) end   -- swaync and rofi
     TerminalGlass.active = on
     hl.exec_cmd(TerminalGlass.rofi)   -- reads the marker written above
