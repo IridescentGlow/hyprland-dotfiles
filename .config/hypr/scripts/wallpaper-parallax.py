@@ -1414,7 +1414,7 @@ class ParallaxApp:
             # Records the path; the texture itself is loaded once the
             # compositor has told us how big the surface is.
             surface.set_image(self.image_path, animate=False)
-        window.set_child(surface)
+        window.set_child(self.with_lettering(surface))
         window.present()
 
         self.windows[monitor] = (window, surface)
@@ -1422,6 +1422,20 @@ class ParallaxApp:
         # The connector name can arrive after the monitor does.
         monitor.connect("notify::connector", lambda *_: self.refresh_workspaces(animate=False))
         log("surface created for", monitor.get_connector() or "(connector pending)")
+
+    @staticmethod
+    def with_lettering(surface):
+        """The day's micro-season over the wallpaper, in Japanese mode (jp/season.py).
+        Whatever goes wrong there, the wallpaper itself still shows."""
+        try:
+            sys.path.insert(0, os.path.expanduser("~/.config/hypr/jp"))
+            import season
+            overlay = Gtk.Overlay(child=surface)
+            overlay.add_overlay(season.lettering())
+            return overlay
+        except Exception as e:
+            log("no season lettering:", e)
+            return surface
 
     # -- hyprland events ---------------------------------------------------
 
