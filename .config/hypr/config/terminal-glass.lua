@@ -83,11 +83,15 @@ if hg then
     -- plain area up to `range` lighter becomes a fainter card; the rest stays solid.
     -- `opacity` = how dark the glass is: raise it if text is hard to read.
     -- shadows: the app draws wide soft shadows; they stay shadows on the glass.
-    -- Browsers are left out on purpose.
+    -- Vesktop needs no key, it is see-through by itself. Browsers are left out on
+    -- purpose.
     -- Without the glass tag a window is not touched, so off is the app as it was.
     if hg.key then
         hg.key("^org\\.gnome\\.Nautilus$",     { colors = { 0x1d1d20, 0x222226, 0x252529, 0x28282a, 0x28282c, 0x2e2e32 }, shadows = true, opacity = 0.2 })
         hg.key("^com-cburch-logisim-",        { colors = { 0x2b2b2b, 0x303234, 0x303338, 0x3c3f41, 0x46494b, 0x4e5052 }, opacity = 0.45 })
+        hg.key("^org\\.telegram\\.desktop$",  { colors = { 0x0e1621, 0x17212b, 0x18191d, 0x181818, 0x212121, 0x282e33 }, opacity = 0.3 })
+        hg.key("^md\\.obsidian\\.Obsidian$",  { colors = { 0x1e1e1e, 0x262626, 0x363636 }, opacity = 0.3 })
+        hg.key("^discord$",                   { colors = { 0x070709, 0x121214, 0x1a1a1e, 0x1e1f22, 0x2b2d31, 0x313338 }, opacity = 0.3 })
     end
 end
 
@@ -149,7 +153,7 @@ TerminalGlass.rule = hl.window_rule({
 TerminalGlass.apps = hl.window_rule({
     name        = "app-glass",
     enabled     = false,
-    match       = { class = "^(com-cburch-logisim-.*|org\\.gnome\\.Nautilus)$" },
+    match       = { class = "^(com-cburch-logisim-.*|org\\.telegram\\.desktop|org\\.gnome\\.Nautilus|md\\.obsidian\\.Obsidian|discord|vesktop)$" },
     tag         = (hg and hg.key) and "+hyprglass_enabled" or nil,
     opacity     = "1.0 0.85",
     rounding    = 18,
