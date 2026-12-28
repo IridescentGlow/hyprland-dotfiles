@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""css.py jp|en: the Japanese labels in Vesktop and Firefox's New Tab, as a
-managed block in each one's user stylesheet. Text outside the markers is left
+"""css.py jp|en: the Japanese labels in Vesktop, Firefox's New Tab and Firefox's
+own toolbar and sidebar, as a managed block in each one's user stylesheet. Text outside the markers is left
 alone. Called by jp.sh."""
 import configparser
 import os
@@ -49,6 +49,23 @@ FIREFOX = """
 }
 """ % (BIG, SMALL)
 
+# Firefox's own window, from its next start. 火狐, "fire fox", is what Japanese
+# fans call it. The words stand where an icon or the place says the same.
+FIREFOX_UI = """
+#sidebar-container { position: relative; }
+#sidebar-container::after {
+  content: "火狐"; position: absolute; left: 50%%; bottom: 300px; transform: translateX(-50%%); writing-mode: vertical-rl;
+  font: 400 19px/1 %s; letter-spacing: 0.12em; color: rgba(255, 255, 255, 0.6); pointer-events: none; z-index: 1;
+}
+#sidebar-container:has(> sidebar-main[expanded])::after { bottom: 120px; font-size: min(12vh, 96px); color: rgba(255, 255, 255, 0.2); }
+#tabs-newtab-button .toolbarbutton-text, #vertical-tabs-newtab-button .toolbarbutton-text { font-size: 0 !important; }
+#tabs-newtab-button .toolbarbutton-text::after, #vertical-tabs-newtab-button .toolbarbutton-text::after { content: "新しいタブ"; font: 900 12px %s; }
+#urlbar-input::placeholder { color: transparent !important; }
+.urlbar-input-box:has(#urlbar-input:placeholder-shown)::before {
+  content: "検索　または　行き先"; position: absolute; align-self: center; font: 700 12px %s; opacity: 0.6; pointer-events: none;
+}
+""" % (BIG, SMALL, SMALL)
+
 
 def firefox_css():
     root = f"{HOME}/.config/mozilla/firefox"
@@ -60,7 +77,9 @@ def firefox_css():
     return None
 
 
-def put(path, body):
+def put(path, body, create=False):
+    if path and create and body and os.path.isdir(os.path.dirname(path)) and not os.path.exists(path):
+        open(path, "w").close()
     if not path or not os.path.exists(path):
         return
     with open(path, "r+", encoding="utf-8") as fh:      # in place: Vesktop watches the inode
@@ -75,4 +94,6 @@ def put(path, body):
 
 on = sys.argv[1:] == ["jp"]
 put(f"{HOME}/.config/vesktop/settings/quickCss.css", VESKTOP if on else "")
-put(os.environ.get("JP_FIREFOX_CSS") or firefox_css(), FIREFOX if on else "")
+newtab = os.environ.get("JP_FIREFOX_CSS") or firefox_css()
+put(newtab, FIREFOX if on else "")
+put(newtab and os.path.join(os.path.dirname(newtab), "userChrome.css"), FIREFOX_UI if on else "", create=True)
