@@ -341,6 +341,51 @@ let textColorBg = getComputedStyle(document.documentElement).getPropertyValue("-
 // wallpaper, see pollWallpaperSync() at the end.
 let wallpaperSync = { mode: "cover", id: "" };
 
+/* Liquid glass (SUPER+ALT+G). hypr/scripts/glass-apps.sh writes
+ * wallpaper-sync/glass.json, polled below. While on, every background is one flat
+ * green, which Hyprland's glass plugin takes out like a green screen (hypr/config/
+ * terminal-glass.lua names the colour). It tells background from content by the
+ * green alone, so whatever lies between the two has to be a mix of this green and
+ * plain white or black: no backdrop picture, no tints in the accent colour. */
+const GLASS = "#004018";
+const onGlass = (white) => rgbToHex(hexToRgb(GLASS).map((c) => Math.round(c + (255 - c) * white)));
+let glassOn = false;
+const glassStyle = document.createElement("style");
+glassStyle.textContent = `
+#dribbblish-back-cover, .Root__right-sidebar .spicy-dynamic-bg { display: none !important; }
+body, .Root, .Root__top-container, .Root__main-view, .Root__right-sidebar, .Root__right-sidebar aside,
+.Root__nav-bar, .main-nowPlayingBar-container { background: var(--spice-main) !important; }
+.Root__right-sidebar, .Root__right-sidebar :not(button, button *, [class*="encore-bright-accent"], [class*="encore-inverted"]) {
+  --background-base: ${GLASS} !important;
+  --background-elevated-base: ${onGlass(0.07)} !important;
+  --background-tinted-base: ${onGlass(0.07)} !important;
+  --section-background-base: ${onGlass(0.07)} !important;
+  --text-subdued: #d2d2d2 !important;
+}
+.main-view-container div[style*="background-base"] {
+  --background-base: rgba(255, 255, 255, 0.08) !important;
+  --background-base-min-contrast: rgba(255, 255, 255, 0.14) !important;
+  --background-base-70: rgba(255, 255, 255, 0.14) !important;
+}
+.view-homeShortcutsGrid-shortcut, [class*="legacy-chip__inner"]:not([class*="--selected"]) { background-color: rgba(255, 255, 255, 0.08) !important; }
+.view-homeShortcutsGrid-shortcut:hover, [class*="legacy-chip__inner"]:not([class*="--selected"]):hover { background-color: rgba(255, 255, 255, 0.15) !important; }
+.main-cardImage-imageWrapper, .view-homeShortcutsGrid-imageWrapper, .main-image-image, .cover-art, .main-nowPlayingWidget-coverArtContainer { background: none !important; }
+.search-searchCategory-contentArea::before, .search-searchCategory-contentArea::after { display: none !important; }
+.search-searchCategory-categoryGrid { mask-image: none !important; }
+.Root * { backdrop-filter: none !important; }
+.main-trackList-trackListRow[aria-selected] .main-trackList-active, .main-trackList-active .main-trackList-rowTitle, .main-trackList-active [class*="rowTitle"] { color: #fff !important; }
+.os-scrollbar-handle { background: rgba(255, 255, 255, 0.28) !important; }
+.progress-bar { --bg-color: rgba(255, 255, 255, 0.25) !important; }
+.main-nowPlayingBar-container { --text-subdued: #c4c4c4; }
+.encore-dark-theme .encore-inverted-light-set, .encore-dark-theme .encore-bright-accent-set,
+.encore-dark-theme [class*="legacy-chip__inner--selected"] { --text-base: #070707 !important; --essential-base: #070707 !important; }
+.main-shelf-shelfGrid [style*="background-color"] { color: #070707; }
+.main-entityHeader-overlay::after, .main-home-homeHeader, .main-nowPlayingView-contextItemInfo::before,
+.main-nowPlayingView-canvasVisualEnhancement::before, .main-nowPlayingView-canvasVisualEnhancement::after,
+.main-nowPlayingView-coverArtContainer > div:has(.canvasVideoContainerNPV)::before,
+.main-nowPlayingView-coverArtContainer > div:has(.canvasVideoContainerNPV)::after { background: none !important; }
+.encore-dark-theme, .encore-dark-theme .encore-base-set { --text-announcement: var(--spice-text); --essential-announcement: var(--spice-text); }`;
+
 function setRootColor(name, colHex) {
     let root = document.documentElement;
     if (root === null) return;
@@ -352,7 +397,7 @@ function toggleDark(setDark) {
     if (setDark === undefined) setDark = isLight(textColorBg);
 
     document.documentElement.style.setProperty("--is_light", setDark ? 0 : 1);
-    textColorBg = setDark ? "#0A0A0A" : "#FAFAFA";
+    textColorBg = setDark ? (glassOn ? GLASS : "#0A0A0A") : "#FAFAFA";
 
     setRootColor("main", textColorBg);
     setRootColor("player", textColorBg);
@@ -417,6 +462,15 @@ function updateColors(textColHex) {
     setRootColor("button-disabled", softHighlightHex);
     let softerHighlightHex = setLightness(textColHex, isLightBg ? 0.9 : 0.1);
     setRootColor("highlight", softerHighlightHex);
+    if (glassOn && !isLightBg) {
+        setRootColor("sidebar", GLASS);
+        for (const name of ["card", "main-elevated", "notification", "highlight-elevated"]) setRootColor(name, onGlass(0.08));
+        for (const name of ["highlight", "tab-active"]) setRootColor(name, onGlass(0.13));
+        setRootColor("button-disabled", onGlass(0.45));
+        setRootColor("text", setLightness(textColHex, 0.76)); // read over the wallpaper, not over black
+        // Text stays in the accent; every see-through tint made from it turns white.
+        for (const name of ["text", "button", "button-active"]) document.documentElement.style.setProperty("--spice-rgb-" + name, "234,234,234");
+    }
 
     // compute hue rotation to change spotify green to main color
     let rgb = hexToRgb(textColHex);
@@ -600,6 +654,24 @@ async function pollJapanese() {
 }
 pollJapanese();
 setInterval(pollJapanese, 2000);
+
+async function pollGlass() {
+    let on = false;
+    try {
+        const res = await fetch(`wallpaper-sync/glass.json?t=${Date.now()}`, { cache: "no-store" });
+        if (res.ok) on = (await res.json()).glass === true;
+    } catch {
+        return;
+    }
+    if (on === glassOn) return;
+    const dark = !isLight(textColorBg);
+    glassOn = on;
+    if (on && dark) document.head.append(glassStyle);
+    else glassStyle.remove();
+    toggleDark(dark);
+}
+pollGlass();
+setInterval(pollGlass, 400); // Hyprland waits for this one (hypr/scripts/glass-apps.sh)
 
 (function Startup() {
     if (!Spicetify.showNotification) {
