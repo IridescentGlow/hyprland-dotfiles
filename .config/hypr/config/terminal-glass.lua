@@ -82,11 +82,14 @@ if hg then
     -- What is drawn over them (text, lines, shadows) keeps its exact coverage, a
     -- plain area up to `range` lighter becomes a fainter card; the rest stays solid.
     -- `opacity` = how dark the glass is: raise it if text is hard to read.
+    -- chroma: the app's theme is ours and paints one odd green for us, so its tint
+    -- alone tells background from content (Spotify: GLASS in dribbblish-dynamic.js).
     -- shadows: the app draws wide soft shadows; they stay shadows on the glass.
     -- Zed and Vesktop need no key, they are see-through by themselves (Zed:
     -- scripts/glass-apps.sh). Browsers are left out on purpose.
     -- Without the glass tag a window is not touched, so off is the app as it was.
     if hg.key then
+        hg.key("^[Ss]potify$",                { colors = { 0x004018 }, chroma = true, opacity = 0.3 })
         hg.key("^org\\.gnome\\.Nautilus$",     { colors = { 0x1d1d20, 0x222226, 0x252529, 0x28282a, 0x28282c, 0x2e2e32 }, shadows = true, opacity = 0.2 })
         hg.key("^com-cburch-logisim-",        { colors = { 0x2b2b2b, 0x303234, 0x303338, 0x3c3f41, 0x46494b, 0x4e5052 }, opacity = 0.45 })
         hg.key("^org\\.telegram\\.desktop$",  { colors = { 0x0e1621, 0x17212b, 0x18191d, 0x181818, 0x212121, 0x282e33 }, opacity = 0.3 })
@@ -154,12 +157,27 @@ TerminalGlass.rule = hl.window_rule({
 TerminalGlass.apps = hl.window_rule({
     name        = "app-glass",
     enabled     = false,
-    match       = { class = "^(com-cburch-logisim-.*|dev\\.zed\\.Zed|org\\.telegram\\.desktop|org\\.gnome\\.Nautilus|md\\.obsidian\\.Obsidian|discord|vesktop)$" },
+    match       = { class = "^([Ss]potify|com-cburch-logisim-.*|dev\\.zed\\.Zed|org\\.telegram\\.desktop|org\\.gnome\\.Nautilus|md\\.obsidian\\.Obsidian|discord|vesktop)$" },
     tag         = (hg and hg.key) and "+hyprglass_enabled" or nil,
     opacity     = "1.0 0.85",
     rounding    = 18,
     border_size = 0,
 })
+
+-- Spotify's theme has to repaint itself for the glass, and back (GLASS in its
+-- dribbblish-dynamic.js), which takes it a moment. On its way in, the plugin leaves it
+-- alone until it is painted; on its way out it is held: dark where it is still green,
+-- itself again as soon as it isn't. glass-apps.sh then ends that with settle().
+TerminalGlass.spotify_hold = hl.window_rule({
+    name    = "spotify-hold",
+    enabled = false,
+    match   = { class = "^[Ss]potify$" },
+    tag     = "+hyprglass_key_hold",
+})
+
+function TerminalGlass.settle()
+    TerminalGlass.spotify_hold:set_enabled(false)
+end
 
 local function snapshot(tbl, prefix)
     local out = {}
@@ -191,15 +209,17 @@ function TerminalGlass.set(on)
     TerminalGlass.rule:set_enabled(on)
     if hg and hg.key then
         TerminalGlass.apps:set_enabled(on)
+        TerminalGlass.spotify_hold:set_enabled(not on)
     end
     if hg then hg.config({ layers = { enabled = on } }) end   -- swaync and rofi
     TerminalGlass.active = on
     hl.exec_cmd(TerminalGlass.rofi)   -- reads the marker written above
-    TerminalGlass.tell_apps()   -- Zed, likewise
+    TerminalGlass.tell_apps()   -- Zed and Spotify, likewise
 end
 
+-- Spotify may only go green when there is something to take the green out.
 function TerminalGlass.tell_apps()
-    hl.exec_cmd(TerminalGlass.apps_sh)
+    hl.exec_cmd(TerminalGlass.apps_sh .. ((hg and hg.key) and " keys" or ""))
 end
 
 function TerminalGlass.toggle()
