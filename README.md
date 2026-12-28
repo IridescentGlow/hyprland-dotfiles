@@ -155,7 +155,9 @@ A glass dashboard on a patched `hyprlock`: weather, now playing with a live visu
 
 ## Japanese Mode
 
-`SUPER + ALT + J` (`hypr/jp/jp.sh`) turns the desktop's labels Japanese: Waybar (labels and the date), Rofi, swaync and the scripts' notifications, the wallpaper switcher, the lock screen, the splash, `fastfetch`, kitty (small vertical text in the empty left padding), yazi, btop's clock, fzf and the prompt, plus Vesktop and Firefox's new tab. Japanese stands alone where an icon, a number or the place already says the rest; the power menu, warnings and weather conditions keep their English.
+`SUPER + ALT + J` (`hypr/jp/jp.sh`) turns the desktop's labels Japanese: Waybar (labels and the date), Rofi, swaync and the scripts' notifications, the wallpaper switcher, the lock screen, the splash, `fastfetch`, kitty (small vertical text in the empty left padding), yazi, btop's clock, fzf and the prompt, plus Vesktop, Firefox's new tab, toolbar and sidebar, and the shell's own words (`sudo`, `less`, `time`, an unknown command). Japanese stands alone where an icon, a number or the place already says the rest; the power menu, warnings and weather conditions keep their English.
+
+The desktop itself is lettered with the micro-season (七十二候): the old calendar names 72 phases of about five days each after what happens in nature, like 麋角解, "the elk shed their antlers", in the last days of December. `jp/season.py` prints today's.
 
 The animated splash scenes are drawn in Japanese characters too: katakana for the lines, kanji that suit the scene for the solid parts. `splash jp` switches just those between Japanese and ASCII.
 
