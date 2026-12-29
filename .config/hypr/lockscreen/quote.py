@@ -77,13 +77,13 @@ def font(size, weight=None):
 
 def columns(text, per):
     """Break `text` into columns of at most `per` characters: at punctuation
-    when that leaves no stub, never starting a column with 。 or a small kana."""
+    when that leaves no stub, never starting a column with 。 or a small kana, nor ending one with 「."""
     out = []
     for part in re.findall(r"[^、。！？…]+[、。！？…」]*", text) or [text]:
         while len(part) > per:
             # into equal columns, so none is left with a character or two
             cut = -(-len(part) // -(-len(part) // per))
-            while cut > 1 and part[cut] in NO_START:
+            while cut > 1 and (part[cut] in NO_START or part[cut - 1] in "「『"):
                 cut -= 1
             out.append(part[:cut])
             part = part[cut:]
