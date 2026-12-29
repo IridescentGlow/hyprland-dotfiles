@@ -8,8 +8,9 @@ English on the right. The quotes are quotes.json, next to this script.
                                  the new pair first when the day has changed
     quote.py show [N]            print today's quote, or the one N days from now
 
-One quote a day, in an order that is shuffled once and then runs through the
-whole list, so nothing repeats until every quote has had its day.
+One quote a day, in a shuffled order that runs through the whole list, so nothing
+repeats until every quote has had its day. Each title's quotes are spread evenly
+over that round: the more quotes a title has, the more often it comes up.
 """
 import datetime as dt
 import json
@@ -40,9 +41,15 @@ def quotes():
 
 def today(offset=0):
     q = quotes()
-    order = list(range(len(q)))
-    random.Random("solarisx").shuffle(order)
-    return q[order[(dt.date.today().toordinal() + offset) % len(q)]]
+    rng, titles = random.Random("solarisx"), {}
+    for one in rng.sample(q, len(q)):
+        titles.setdefault(one["from"][1], []).append(one)
+    order = []
+    for same in titles.values():
+        start = rng.random()
+        order += [((i + start) / len(same), one) for i, one in enumerate(same)]
+    order.sort(key=lambda x: x[0])
+    return order[(dt.date.today().toordinal() + offset) % len(q)][1]
 
 
 def colors():
