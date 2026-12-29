@@ -149,7 +149,7 @@ A glass dashboard on a patched `hyprlock`: weather, now playing with a live visu
 - **Install:** `~/.config/hypr/scripts/hyprlock-build.sh` builds hyprlock with `hyprlock-glass-video.patch` into `~/.local/lib/hyprlock`. Without it, `lockscreen.sh` falls back to the stock hyprlock.
 - **Needs:** Adwaita Sans, `playerctl`, `cava`, `jq`, `python-pillow`, and a logged-in `gh` for the GitHub card.
 - **Swap the top-right card:** set `$fxcard` and `$fxtitle` in `hyprlock.conf` to one of `lockscreen/shaders/scifi/` and use the same name on the `scifi.py` line in `lockscreen.sh`.
-- **Quote of the day:** mostly anime, in vertical Japanese on the left and English on the right. Add your own to `lockscreen/quotes.json`; `lockscreen/quote.py show 7` prints the one a week from now.
+- **Quote of the day:** from *The Climber* most often, then *Monster*, *Attack on Titan*, *Steins;Gate*, *Death Note*, *Jujutsu Kaisen*, Dostoevsky, Kafka and Marcus Aurelius, in vertical Japanese on the left and English on the right. The more quotes a title has, the more often it comes up. Add your own to `lockscreen/quotes.json`; `lockscreen/quote.py show 7` prints the one a week from now.
 
 ---
 
