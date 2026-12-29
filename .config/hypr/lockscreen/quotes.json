@@ -78,5 +78,13 @@
   {"ja": "誰かがヨーゼフ・Ｋを誹謗したにちがいなかった", "en": "Someone must have been telling lies about Josef K.", "by": ["フランツ・カフカ", "Franz Kafka"], "from": ["審判", "The Trial"]},
   {"ja": "ある点からさきへ進むと、もはや、後戻りということがないようになる。それこそ、到達されなければならない点なのだ", "en": "From a certain point on, there is no more turning back. That is the point that must be reached.", "by": ["フランツ・カフカ", "Franz Kafka"], "from": ["罪・苦痛・希望・及び真実の道についての考察", "The Zürau Aphorisms"]},
   {"ja": "鳥籠が鳥を探しにいった", "en": "A cage went in search of a bird.", "by": ["フランツ・カフカ", "Franz Kafka"], "from": ["罪・苦痛・希望・及び真実の道についての考察", "The Zürau Aphorisms"]},
-  {"ja": "書物は我々のうちなる凍った海のための斧なのだ", "en": "A book must be the axe for the frozen sea within us.", "by": ["フランツ・カフカ", "Franz Kafka"], "from": ["オスカー・ポラックへの手紙", "Letter to Oskar Pollak, 1904"]}
+  {"ja": "書物は我々のうちなる凍った海のための斧なのだ", "en": "A book must be the axe for the frozen sea within us.", "by": ["フランツ・カフカ", "Franz Kafka"], "from": ["オスカー・ポラックへの手紙", "Letter to Oskar Pollak, 1904"]},
+  {"ja": "良い人間のあり方を論じるのはもう終わりにして、そろそろ良い人間になったらどうだ", "en": "Stop arguing about what a good man should be. Be one.", "by": ["マルクス・アウレリウス", "Marcus Aurelius"], "from": ["自省録", "Meditations"]},
+  {"ja": "君を悩ますのはそのこと自体ではなくて、それに関する君の判断なのだ", "en": "What troubles you is not the thing itself, but your judgment of it.", "by": ["マルクス・アウレリウス", "Marcus Aurelius"], "from": ["自省録", "Meditations"]},
+  {"ja": "エメラルドは人に褒められなくてもその価値を失わない", "en": "An emerald does not lose its worth because no one praises it.", "by": ["マルクス・アウレリウス", "Marcus Aurelius"], "from": ["自省録", "Meditations"]},
+  {"ja": "これは不運ではない。しかしこれを気高く耐え忍ぶことは幸運である", "en": "This is no misfortune. To bear it nobly is good fortune.", "by": ["マルクス・アウレリウス", "Marcus Aurelius"], "from": ["自省録", "Meditations"]},
+  {"ja": "あたかも一万年も生きるかのように行動するな。生きているうちに、許されている間に、善き人たれ", "en": "Do not act as if you had ten thousand years to live. While you live, while you still can, be good.", "by": ["マルクス・アウレリウス", "Marcus Aurelius"], "from": ["自省録", "Meditations"]},
+  {"ja": "一つ一つの行動を人生最後のもののごとく行え", "en": "Do every act of your life as though it were your last.", "by": ["マルクス・アウレリウス", "Marcus Aurelius"], "from": ["自省録", "Meditations"]},
+  {"ja": "各人はただ現在、この一瞬間にすぎない現在のみを生きるのだ", "en": "Each of us lives only in the present, this passing instant.", "by": ["マルクス・アウレリウス", "Marcus Aurelius"], "from": ["自省録", "Meditations"]},
+  {"ja": "星とともに走っている者として星の運行をながめよ", "en": "Watch the stars in their courses as one who runs along with them.", "by": ["マルクス・アウレリウス", "Marcus Aurelius"], "from": ["自省録", "Meditations"]}
 ]
