@@ -1,0 +1,39 @@
+/* Vesktop on liquid glass (SUPER+ALT+G). vesktop-wallpaper.sh puts this in its
+ * QuickCSS while glass is on and takes it out again when it goes off.
+ *
+ * The window is see-through already, but ClearVision lays four shades of black over
+ * it, about 78 % together, which hides the glass. These are its own settings, lower;
+ * raise --background-shading if text is hard to read. Discord's greys and the
+ * accent are made for near-black, so text in them goes lighter. */
+:is(.theme-dark, .theme-darker, .theme-midnight) {
+  --background-shading: rgba(0, 0, 0, 0.3) !important;
+  --background-shading-percent: 30% !important;
+  --card-shading: rgba(0, 0, 0, 0.18) !important;
+  --muted-text: #c9c9d1 !important;
+  --text-subtle: #d3d3da !important;
+  --interactive-text-default: #d3d3da !important;
+  --icon-subtle: #d3d3da !important;
+  --channels-default: #c9c9d1 !important;
+  --chat-text-muted: #c9c9d1 !important;
+  --icon-muted: #c9c9d1 !important;
+  --channel-text-area-placeholder: #b9b9c2 !important;
+  --input-placeholder-text-default: #b9b9c2 !important;
+  --interactive-muted: #a3a3ad !important;
+  --glass-accent: hsl(from var(--main-color) h s 78%);
+  --text-link: var(--glass-accent) !important;
+  --text-brand: var(--glass-accent) !important;
+  --channel-unread: var(--glass-accent) !important;
+  --channel-unread-hover: hsl(from var(--main-color) h s 88%) !important;
+}
+:is(.theme-dark, .theme-darker, .theme-midnight) :is([class*="membersGroup_"], [class*="membersGroupName_"], [class*="privateChannelsHeaderContainer_"], [class*="divider_"] [class*="content_"], [class*="containerDefault_"] [class*="name_"] > [class*="overflow_"]) { color: var(--glass-accent) !important; }
+
+/* Menus and pickers: frosted, or the chat reads through them. */
+[class*="layerContainer_"] :is([class*="menu_"], [class*="submenu_"], [class*="contentWrapper_"], [class*="tooltip_"]),
+[class*="positionContainer_"] [class*="contentWrapper_"] { backdrop-filter: blur(16px); --hsl-popout-shading: rgba(0, 0, 0, 0.55); }
+
+/* Settings and dialogs: the app behind goes out of focus instead of black. Blurred
+ * itself, since a backdrop-filter leaves the sharp text showing on a clear window. */
+[class*="notAppAsidePanel_"]:has(> [class*="contents_"] [class*="scrim_"]) {
+  > [class*="app_"] { filter: blur(14px); }
+  [class*="scrim_"] { background: rgba(0, 0, 0, 0.3) !important; }
+}

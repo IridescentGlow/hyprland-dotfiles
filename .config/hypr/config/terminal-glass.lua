@@ -85,8 +85,8 @@ if hg then
     -- chroma: the app's theme is ours and paints one odd green for us, so its tint
     -- alone tells background from content (Spotify: GLASS in dribbblish-dynamic.js).
     -- shadows: the app draws wide soft shadows; they stay shadows on the glass.
-    -- Zed and Vesktop need no key, they are see-through by themselves (Zed:
-    -- scripts/glass-apps.sh). Browsers are left out on purpose.
+    -- Zed and Vesktop need no key, they are see-through by themselves; their themes
+    -- are lightened for the glass by scripts/glass-apps.sh. Browsers are left out on purpose.
     -- Without the glass tag a window is not touched, so off is the app as it was.
     if hg.key then
         hg.key("^[Ss]potify$",                { colors = { 0x004018 }, chroma = true, opacity = 0.3 })
@@ -214,7 +214,7 @@ function TerminalGlass.set(on)
     if hg then hg.config({ layers = { enabled = on } }) end   -- swaync and rofi
     TerminalGlass.active = on
     hl.exec_cmd(TerminalGlass.rofi)   -- reads the marker written above
-    TerminalGlass.tell_apps()   -- Zed and Spotify, likewise
+    TerminalGlass.tell_apps()   -- Zed, Vesktop and Spotify, likewise
 end
 
 -- Spotify may only go green when there is something to take the green out.

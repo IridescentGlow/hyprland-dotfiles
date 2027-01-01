@@ -22,6 +22,10 @@
 # centre slice of an ultrawide is what you'd see anyway) and inlined as a
 # small JPEG.
 #
+# While liquid glass is on (SUPER+ALT+G) neither applies: the window goes
+# see-through and lighter (vesktop-glass.css). glass-apps.sh runs this on every
+# switch; off puts back the mode you had.
+#
 # Anything you type in QuickCSS outside the markers is left alone.
 #
 # Usage:
@@ -45,11 +49,18 @@ if [ "${1:-}" = "--mode" ]; then
 fi
 MODE="$(cat "$STATE_DIR/mode" 2>/dev/null || true)"
 [ "$MODE" = transparent ] || MODE=image
+GLASS_CSS="$(dirname "$(readlink -f "$0")")/vesktop-glass.css"
 
 WALLPAPER="${1:-$(readlink -f "$HOME/.cache/wal/current_wallpaper" 2>/dev/null)}"
 
 # Vesktop was never set up on this machine: nothing to do.
 [ -f "$QUICKCSS" ] || exit 0
+
+# One at a time, and the glass is looked up once it is our turn, so after quick
+# presses the last one wins.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/vesktop-wallpaper.lock"
+flock -w 10 9 || exit 1
+[ -e "${XDG_RUNTIME_DIR:-/tmp}/terminal-glass.on" ] && [ -f "$GLASS_CSS" ] && MODE=glass
 
 jpg=""
 if [ "$MODE" = image ]; then
@@ -63,13 +74,13 @@ fi
 
 # Edited in place on purpose: Vesktop watches the file's inode, and replacing
 # it with a rename would silently stop live updates.
-python3 - "$QUICKCSS" "$MODE" "$jpg" <<'EOF'
+python3 - "$QUICKCSS" "$MODE" "$jpg" "$GLASS_CSS" <<'EOF'
 import base64, hashlib, re, sys
 
-path, mode, jpg = sys.argv[1], sys.argv[2], sys.argv[3]
+path, mode, jpg, glass = sys.argv[1:5]
 
-if mode == "transparent":
-    ident = "transparent"
+if mode in ("transparent", "glass"):
+    ident = mode
     body = (
         ":root {\n"
         "  --background-image: none !important; /* ClearVision */\n"
@@ -79,6 +90,10 @@ if mode == "transparent":
         # underneath so the window itself is what shows through.
         "html, body, #app-mount { background: transparent !important; }\n"
     )
+    if mode == "glass":
+        css = open(glass, encoding="utf-8").read()
+        ident += "-" + hashlib.sha1(css.encode()).hexdigest()[:12]
+        body += css
 else:
     data = open(jpg, "rb").read()
     ident = hashlib.sha1(data).hexdigest()[:12]
@@ -101,8 +116,11 @@ with open(path, "r+", encoding="utf-8") as f:
     old = f.read()
     if f"wallpaper-sync:begin {ident} " in old:
         sys.exit(0)  # already in this state; don't wake Vesktop
-    rest = managed.sub("", old).rstrip("\n")
-    new = (rest + "\n\n" if rest else "") + block
+    if managed.search(old):  # where it already is, so the rest of the file stays as it was
+        new = managed.sub(lambda _: block, old, count=1)
+    else:
+        rest = old.rstrip("\n")
+        new = (rest + "\n\n" if rest else "") + block
     f.seek(0)
     f.write(new)
     f.truncate()

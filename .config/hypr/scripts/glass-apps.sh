@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The apps' half of the liquid glass: what only their own settings can change.
 # config/terminal-glass.lua runs it on every switch (SUPER+ALT+G) and at login;
-# the rest (which windows, which colours turn to glass) is in that file. Both
-# apps follow while they run, and off is exactly what they were without glass.
+# the rest (which windows, which colours turn to glass) is in that file. All
+# follow while they run, and off is exactly what they were without glass.
 #
 #   Zed      its theme goes clear (theme_overrides in settings.json)
+#   Vesktop  its theme lays less black over the window (vesktop-glass.css)
 #   Spotify  its backgrounds go to the one flat colour that turns to glass
 #
 #   glass-apps.sh [keys]     keys = the glass plugin can take that colour out
@@ -23,6 +24,8 @@ if [ -f "$ZED" ]; then
         else                    { s/("theme_overrides":\s*\{\s*"[^"(]*?)"(\s*:)/$1 (glass off)"$2/; s/("sticky_scroll":\s*)false/$1true/ }' "$ZED")
     [ -n "$new" ] && [ "$new" != "$(cat "$ZED")" ] && printf '%s\n' "$new" > "$ZED"
 fi
+
+"$(dirname "$(readlink -f "$0")")/vesktop-wallpaper.sh" &
 
 if [ -d "$XPUI/wallpaper-sync" ]; then
     glass=$on; [ "${1:-}" = keys ] || glass=false
