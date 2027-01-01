@@ -135,6 +135,7 @@ The same toggle puts glass behind Files, Zed, Spotify, Logisim, Telegram, Obsidi
 
 - **Add an app:** its class from `hyprctl clients`, its background colours from a screenshot (up to 12), one `hg.key` line, and its class in the `app-glass` rule. Raise `opacity` if text is hard to read. Try it on a bright wallpaper.
 - **Zed** has a see-through theme instead: `theme_overrides` in its `settings.json`, for the *Transparent Prism* theme. `scripts/glass-apps.sh` switches it.
+- **Vesktop** is see-through already, but its ClearVision theme lays black over the window. `scripts/vesktop-glass.css` thins that, lightens the faint text and frosts the menus; `scripts/vesktop-wallpaper.sh` puts it in QuickCSS while glass is on and takes it out again after. To make the glass darker, raise `--background-shading` there.
 - **Spotify** needs [Spicetify](https://spicetify.app) with the DribbblishDynamic theme and the extension in `.config/spicetify/Extensions`. Its glass mode paints one flat green that the plugin keys out like a green screen.
 - **Cost:** some GPU while a glass window scrolls, nothing while it is still.
 
